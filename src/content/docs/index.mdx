@@ -3,21 +3,62 @@ title: Phoenix
 description: A lightweight, IoC-based orchestrator that turns old phones, laptops and other unlike devices into one edge cluster.
 template: splash
 hero:
-  tagline: Turn the phones, tablets and laptops you already own into one edge cluster. No containers needed on the devices.
+  title: <span class="phx-eyebrow">v0.3.0 · MQTT/TLS on real devices</span>Old devices.<br />One edge cluster.
+  tagline: Phoenix turns the phones, tablets and laptops you already own into a cooperative edge cluster. A small native agent on each device, one control plane, and no containers on the devices.
   image:
-    light: ../../assets/phoenix-mark.svg
-    dark: ../../assets/phoenix-mark-dark.svg
-    alt: ''
+    html: |
+      <div class="phx-orbit" aria-hidden="true">
+        <span class="phx-ring phx-ring-1"><i></i></span>
+        <span class="phx-ring phx-ring-2"><i></i><i></i></span>
+        <span class="phx-ring phx-ring-3"><i></i></span>
+        <img class="phx-orbit-mark phx-orbit-dark" src="/brand/mark-for-dark.svg" alt="" />
+        <img class="phx-orbit-mark phx-orbit-light" src="/brand/mark-for-light.svg" alt="" />
+      </div>
   actions:
+    - text: See it running
+      link: /start/see-it-running/
+      icon: right-arrow
     - text: Try it on one machine
       link: /start/quickstart/
-      icon: right-arrow
-    - text: What is Phoenix?
-      link: /start/overview/
+      variant: secondary
+    - text: GitHub
+      link: https://github.com/Phoenix-Mesh
+      icon: github
       variant: minimal
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import Figure from '../../components/Figure.astro';
+import Screenshot from '../../components/Screenshot.astro';
+import consoleTasks from '../../assets/screenshots/core-console-tasks.jpg';
+
+<div class="phx-stats">
+	<div><strong>API 21+</strong><span>Android 5.0 and later; validated on a 5.1 tablet</span></div>
+	<div><strong>3</strong><span>device transports: MQTT/TLS, HTTP pull, HTTP push</span></div>
+	<div><strong>5 s</strong><span>heartbeats; loss detected in 20 s, decided in 60 s</span></div>
+	<div><strong>1</strong><span>binding to add a hardware class, transport or policy</span></div>
+</div>
+
+## See it running
+
+<p class="phx-section-lead">
+	One control node, an Android 5.1 tablet, an Android 16 phone and a Linux laptop, all over
+	MQTT/TLS. The tablet has been unplugged: Core marked it <code>OFFLINE</code> and placed its
+	work again on the nodes that are still alive.
+</p>
+
+<Screenshot src={consoleTasks} alt="Phoenix Core operator console: three nodes, completed tasks and the lifecycle event log" width={1600} />
+
+<LinkCard title="Walk through a validation run" description="The console, the agent on both devices, and what each scenario proved." href="/start/see-it-running/" />
+
+## How it fits together
+
+<Figure name="architecture" alt="Phoenix architecture: operator console, Phoenix Core with scheduler, registry, lifecycle and adapters, three transports and the device agents" maxWidth="760px">
+	Core reaches every device through the transport it registered with. The scheduler and
+	dispatcher never see which one. Colours show what is validated, tested, partial or planned.
+</Figure>
+
+## Why Phoenix
 
 <CardGrid stagger>
 	<Card title="Heterogeneous by design" icon="puzzle">

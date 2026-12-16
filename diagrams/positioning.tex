@@ -1,0 +1,28 @@
+% positioning: drawn with the styles in _styles.tex. Build with: npm run diagrams
+\begin{tikzpicture}[font=\footnotesize]
+  % axes
+  \draw[thick,->] (0,0) -- (11,0)
+        node[below left,align=right]{Admits non-containerised,\\ heterogeneous devices};
+  \draw[thick,->] (0,0) -- (0,6.2)
+        node[above,align=center]{Verifies its own\\ architecture at runtime};
+
+  % quadrant dividers
+  \draw[dashed,linegrey] (5.5,0) -- (5.5,5.9);
+  \draw[dashed,linegrey] (0,3)   -- (10.8,3);
+
+  % ---- lower-left quadrant (no overlaps) ----
+  \node[gbox=26mm] at (2.8,2.05)  {Kubernetes, k3s,\\ k0s, KubeEdge,\\ OpenYurt};
+  \node[gbox=18mm] at (1.65,0.6) {Unikraft};
+  \node[bbox=18mm] at (4,0.6)  {Oakestra};
+
+  % ---- lower-right quadrant ----
+  \node[obox=40mm] at (8.2,1.5) {Placement research\\ (Goudarzi, Chen) - simulation};
+
+  % ---- upper-left quadrant ----
+  \node[vbox=36mm] at (2.6,4.4) {Declarative pattern\\ detection (Mohan) -\\ single programs};
+
+  % ---- upper-right quadrant (target) ----
+  \node[draw=black,very thick,fill=boxgreen,rounded corners=2pt,align=center,
+        text width=32mm,minimum height=11mm] at (8.2,4.5)
+        {\textbf{Phoenix}\\ (target position)};
+\end{tikzpicture}

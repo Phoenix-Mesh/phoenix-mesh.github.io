@@ -1,0 +1,15 @@
+% Shared TikZ styles for every diagram. Colours are defined by scripts/build-diagrams.mjs.
+\tikzset{
+  >=Stealth,
+  box/.style={draw=linegrey,rounded corners=2pt,align=center,font=\footnotesize,
+              minimum height=8mm,inner sep=3pt,text width=#1},
+  box/.default=40mm,
+  gbox/.style={box=#1,fill=boxgrey},   gbox/.default=40mm,
+  bbox/.style={box=#1,fill=boxblue},   bbox/.default=40mm,
+  obox/.style={box=#1,fill=boxorange}, obox/.default=40mm,
+  vbox/.style={box=#1,fill=boxgreen},  vbox/.default=40mm,
+  pbox/.style={box=#1,fill=white,dashed}, pbox/.default=40mm,
+  arr/.style={->,draw=black,thick},
+  darr/.style={->,draw=black,dashed},
+  lbl/.style={font=\scriptsize\itshape,align=center},
+}

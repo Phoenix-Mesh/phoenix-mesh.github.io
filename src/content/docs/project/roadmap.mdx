@@ -3,6 +3,8 @@ title: Roadmap
 description: What Phoenix can do today, and the milestones that remain.
 ---
 
+import Figure from '../../../components/Figure.astro';
+
 Phoenix follows an MVP-first plan: first a minimal but measurable Phoenix on Linux and Android
 (generic tasks, capability-aware placement, workflows), then validation and benchmarking, and only
 then microcontrollers and further hardening.
@@ -31,6 +33,27 @@ then microcontrollers and further hardening.
 | **M6** Benchmark | The same workloads on Phoenix, k3s, k0s and Oakestra, on one testbed | M3, M4, M5 |
 | **M7** Dissemination | Paper, dissertation, final demonstration | M6 |
 | *Stretch* ESP32 agent | MQTT with TLS-PSK, at least one task type | M2 |
+
+## Validating Phoenix with its own traces
+
+Milestone M5 runs an existing research prototype on Phoenix Core itself. The prototype detects
+design patterns from Java execution traces with declarative queries. The goal is to check at runtime
+that the Strategy, Adapter/Bridge and Observer structures of the
+[IoC wiring](/concepts/architecture/#inversion-of-control) behave as designed.
+
+<Figure name="trace-validation" alt="Pipeline: Core execution traces to facts, declarative pattern queries, and a report of detected roles" maxWidth="720px">
+	Planned trace-based validation of Phoenix Core. Orange: stages that already exist in the
+	prototype. Grey: still to be built.
+</Figure>
+
+## Research direction
+
+Advanced placement is evaluated against measured behaviour, not built in isolation:
+
+1. Real measurements from the nodes (latency probes, energy, calibrated execution times).
+2. The greedy baseline, with a normalised and calibrated cost model.
+3. Experiments with heterogeneous workloads.
+4. Advanced placement (memetic, learned) compared against the baseline on the same testbed.
 
 ## Known limitations today
 

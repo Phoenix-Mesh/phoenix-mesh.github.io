@@ -1,0 +1,116 @@
+---
+title: See it running
+description: Phoenix during a validation run with an Android 5.1 tablet, an Android 16 phone and a Linux laptop over MQTT/TLS, and what each scenario proved.
+---
+
+import Figure from '../../../components/Figure.astro';
+import Screenshot from '../../../components/Screenshot.astro';
+import consoleNodes from '../../../assets/screenshots/core-console-nodes.jpg';
+import consoleTasks from '../../../assets/screenshots/core-console-tasks.jpg';
+import tabletDevice from '../../../assets/screenshots/android-tablet-device.jpg';
+import tabletEvents from '../../../assets/screenshots/android-tablet-events.jpg';
+import phoneDevice from '../../../assets/screenshots/android-phone-device.jpg';
+
+These screenshots come from one validation run of v0.3.0. One control node runs Phoenix Core and
+the Mosquitto broker. Three very different devices connect to it over MQTT/TLS:
+
+| Node | Device | OS | CPU | RAM |
+| --- | --- | --- | --- | --- |
+| `samsung-SM-T285M` | Galaxy Tab A (2016) | Android 5.1.1, API 22, 32-bit | 4 cores | 1.4 GB |
+| `samsung-SM-S916B` | Galaxy S23+ | Android 16, API 36, 64-bit | 8 cores | 7 GB |
+| `arch` | Linux laptop (also the control node) | Arch Linux, Java agent | — | — |
+
+Click any image to enlarge it.
+
+## Three devices, one cluster
+
+<Screenshot src={consoleNodes} alt="Phoenix Core console: NODES panel with the tablet, the phone and the Linux machine, and the event log" width={1600}>
+	All three nodes registered through the broker. Each reports free RAM and the round trip of its
+	registration (RTT). The bars show time since the last heartbeat, which resets every 5 s. CPU is
+	`N/A` on Android, which doesn't expose it to apps.
+</Screenshot>
+
+The event log shows the order of events: Core connects to the broker as `phoenix-core`, then each
+device registers and gets a node id. The last line is a security check doing its job. An
+acknowledgement from the phone's *previous* session arrived with an old session token, and Core
+rejected it.
+
+## Work, failure and recovery
+
+<Screenshot src={consoleTasks} alt="Phoenix Core console: eight successful tasks across three nodes, the tablet marked OFFLINE, and a task completing as its second attempt" width={1600}>
+	Tasks 876 to 883 completed on all three nodes. The tablet's heartbeats stopped, so Core marked it
+	`OFFLINE`, and the other two nodes carried on.
+</Screenshot>
+
+The event log follows **task-878** to the Linux node as its **second attempt**: `ACCEPTED`,
+`DELIVERED`, `STARTED`, `COMPLETED`, with fencing `ENFORCED`. The result carried attempt id
+`439e4c01`, so Core could accept it safely. Afterwards the node's reserved capacity (2 cores, 512 MB)
+was released. The [task lifecycle](/concepts/task-lifecycle/) and
+[node health](/concepts/node-health/) pages explain each step.
+
+## The same agent on old and new Android
+
+<div class="phx-gallery">
+	<Screenshot src={tabletDevice} alt="Phoenix Agent on the Android 5.1.1 tablet, connected over MQTT/TLS" width={800} device>
+		Tablet, Android 5.1.1: connected over MQTT/TLS, trusting the private CA.
+	</Screenshot>
+	<Screenshot src={tabletEvents} alt="Agent events on the tablet: connected, registered, heartbeats, a completed Monte-Carlo task" width={800} device>
+		Registered in 60.9 ms, heartbeats, then π ≈ 3.141454 from 2 million samples in 736 ms.
+	</Screenshot>
+	<Screenshot src={phoneDevice} alt="Phoenix Agent on the Android 16 phone with MQTT/TLS selected" width={800} device>
+		Phone, Android 16: the same app and settings.
+	</Screenshot>
+</div>
+
+The broker user name shown under the address is the device's own id. The
+[broker ACL](/concepts/security/#why-the-device-id-is-trustworthy) confines it to its own topics.
+Password and enrollment token stay masked.
+
+## What the run proved
+
+Both agents were tested against the same scenario matrix. The Linux run is recorded scenario by
+scenario:
+
+<Figure name="linux-validation" alt="Bar chart: 10 of 14 Linux scenarios passed, 2 partial, 2 not verified" maxWidth="620px">
+	Linux agent over MQTT/TLS: 10 of 14 scenarios passed.
+</Figure>
+
+| # | Scenario | Expected | Result |
+| --- | --- | --- | --- |
+| 1 | MQTT/TLS connection | The agent connects over TLS | <span class="phx-pass">PASS</span> |
+| 2 | Authentication | A wrong password, CA, host name and enrollment token are all rejected | <span class="phx-partial">PARTIAL</span> |
+| 3 | Registration | One stable Phoenix node | <span class="phx-pass">PASS</span> |
+| 4 | Telemetry | Real resource state reaches Core | <span class="phx-pass">PASS</span> |
+| 5 | Heartbeat | The node stays healthy | <span class="phx-pass">PASS</span> |
+| 6 | Task delivery | The task reaches the node | <span class="phx-pass">PASS</span> |
+| 7 | Execution | Monte-Carlo π completes | <span class="phx-pass">PASS</span> |
+| 8 | Result | Correlated by task id | <span class="phx-pass">PASS</span> |
+| 9 | Disconnect | `DEGRADED`, then `OFFLINE`, by health policy | <span class="phx-pass">PASS</span> |
+| 10 | Reconnect | Same node identity, one record | <span class="phx-partial">PARTIAL</span> |
+| 11 | Task interruption | `EXECUTION_TIMEOUT`, recovery, completed as a later attempt | <span class="phx-pass">PASS</span> |
+| 12 | Duplicate task | Executed once | <span class="phx-unverified">NOT VERIFIED</span> |
+| 13 | Duplicate result | Completed once | <span class="phx-unverified">NOT VERIFIED</span> |
+| 14 | Multi-node | Linux and Android scheduled together | <span class="phx-pass">PASS</span> |
+
+*Partial* means the behaviour was seen but part of the evidence is missing. For scenario 2, the
+valid login was shown and the rejection cases still need recording. Scenarios 12 and 13 have no
+device evidence yet. Closing these gaps is milestone M1 on the [roadmap](/project/roadmap/).
+
+Seen in the Linux rehearsal, outside the matrix:
+
+- An agent started **before** Core re-sends its registration every 10 s, and registers as soon as
+  Core is up.
+- An agent **survives a Core restart**: it registers again without being restarted.
+
+The Android agent was validated on both devices against scenarios 1 to 13. Its runbook adds a
+scripted duplicate delivery through the broker, and a *validation hold* that lets a task be
+interrupted mid-run by force-stopping the app.
+
+## Run it yourself
+
+The runbooks that produced these results live next to the code:
+
+- Linux: [`docs/mqtt-tls-validation.md`](https://github.com/Phoenix-Mesh/phoenix-linux-agent/blob/main/docs/mqtt-tls-validation.md)
+- Android: [`docs/mqtt-tls-device-validation.md`](https://github.com/Phoenix-Mesh/phoenix-android-agent/blob/main/docs/mqtt-tls-device-validation.md)
+
+To set up the same lab, start with the [full MQTT/TLS lab](/start/lab-setup/).

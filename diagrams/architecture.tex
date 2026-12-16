@@ -1,0 +1,72 @@
+% architecture: drawn with the styles in _styles.tex. Build with: npm run diagrams
+\begin{tikzpicture}[x=1mm,y=1mm,font=\footnotesize]
+% ---- Layer 1: operator and clients
+\node[vbox=48mm] (tui) at (30,0) {\textbf{Operator console}\\ Lanterna TUI: nodes, tasks, events};
+\node[gbox=48mm] (api) at (86,0) {\textbf{Client submission API}\\ REST / CLI for workloads};
+% ---- Core
+\node[bbox=34mm] (adm)   at (20,-22) {\textbf{TaskAdmission}\\ PendingTaskQueue};
+\node[bbox=34mm] (sched) at (57,-22) {\textbf{GreedyCostScheduler}\\ cost model};
+\node[bbox=34mm] (resv)  at (94,-22) {\textbf{Placement}\\ \textbf{Reservations}};
+\node[bbox=34mm] (reg)   at (20,-34) {\textbf{DeviceRegistry}\\ NodeAttachments};
+\node[bbox=34mm] (disp)  at (57,-34) {\textbf{TaskDispatcher}};
+\node[bbox=34mm] (life)  at (94,-34) {\textbf{TaskLifecycle}\\ \textbf{Service} + timeouts};
+\node[bbox=34mm] (health) at (20,-46) {\textbf{NodeHealthMonitor}\\ telemetry service};
+\node[bbox=34mm] (areg)  at (57,-46) {\textbf{AdapterRegistry}\\ (Guice MapBinder)};
+\node[bbox=34mm] (rec)   at (94,-46) {\textbf{TaskRecovery}\\ \textbf{Manager} + reconciler};
+\node[bbox=21mm] (la) at (14,-59) {Linux\\ adapter};
+\node[bbox=21mm] (aa) at (38,-59) {Android\\ adapter};
+\node[obox=21mm] (ea) at (62,-59) {ESP32\\ adapter};
+\node[pbox=30mm] (tl) at (96,-59) {\textbf{Execution Trace}\\ \textbf{Logger}};
+\draw[decorate,decoration={brace,mirror,amplitude=4pt}] (3,-65) -- (73,-65)
+   node[midway,below=3pt,font=\scriptsize\itshape]{\texttt{IHardwareAdapter} plug-ins};
+\draw[thick,rounded corners=4pt] (0,-11) rectangle (114,-72);
+\node[anchor=north west,font=\small\bfseries] at (1,-11.5) {Phoenix Core (control plane, Java 21 + Guice)};
+% ---- Transport layer
+\node[bbox=44mm] (router) at (57,-82) {\textbf{NodeTransportRouter}\\ (\texttt{NodeAgentClient})};
+\node[bbox=32mm] (pull) at (20,-97) {HTTP pull\\ (Android default)};
+\node[bbox=32mm] (push) at (57,-97) {HTTP push\\ (Linux default)};
+\node[vbox=32mm] (mqtt) at (94,-97) {MQTT/TLS client\\ (any class)};
+\node[vbox=32mm] (broker) at (94,-110) {\textbf{Mosquitto broker}\\ TLS, ACL, TLS-PSK};
+\draw[linegrey,dashed,rounded corners=4pt] (0,-75) rectangle (114,-117);
+\node[anchor=north west,font=\small\bfseries] at (1,-75.5) {Transports};
+% ---- Edge nodes
+\node[vbox=25mm] (and) at (16,-134) {\textbf{Android agent}\\ Kotlin, API 21+};
+\node[vbox=25mm] (lin) at (44,-134) {\textbf{Linux agent}\\ Java};
+\node[bbox=25mm] (py)  at (72,-134) {\textbf{Reference agent}\\ Python};
+\node[gbox=25mm] (esp) at (100,-134) {\textbf{ESP32 agent}\\ C/C++};
+\draw[linegrey,dashed,rounded corners=4pt] (0,-126) rectangle (114,-147);
+\node[anchor=south west,font=\small\bfseries] at (1,-146.5) {Heterogeneous edge nodes (devices)};
+% ---- Validation subsystem
+\node[obox=29mm] (pd)    at (133,-22) {\textbf{Pattern}\\ \textbf{detection} (baseline)};
+\node[gbox=29mm] (val)   at (133,-38) {\textbf{Core trace}\\ \textbf{validation}};
+\node[gbox=29mm] (bench) at (133,-54) {\textbf{Benchmark}\\ k3s, k0s, Oakestra};
+\draw[linegrey,dashed,rounded corners=4pt] (117,-11) rectangle (149,-64);
+\node[anchor=north,font=\small\bfseries,align=center] at (133,-11.5) {Validation};
+% ---- Arrows
+\draw[arr] (tui.south) -- (30,-11);
+\draw[darr] (api.south) -- (86,-11);
+\draw[arr] (57,-72) -- (router.north);
+\draw[arr] (router.south) -- (pull.north);
+\draw[arr] (router.south) -- (push.north);
+\draw[arr] (router.south) -- (mqtt.north);
+\draw[arr] (mqtt) -- (broker);
+\draw[<->,thick] (20,-101.5) -- (20,-129.5);
+\draw[<->,thick] (54,-101.5) -- (54,-129.5);
+% MQTT bus
+\draw[thick,draw=barblue] (broker.south) -- (94,-121) ;
+\draw[thick,draw=barblue] (10,-121) -- (100,-121);
+\foreach \x in {10,72} \draw[->,thick,draw=barblue] (\x,-121) -- (\x,-128.5);
+\draw[->,thick,draw=barblue] (40,-121) -- (40,-128.5);
+\draw[->,dashed,thick,draw=barblue] (100,-121) -- (100,-128.5);
+\node[font=\scriptsize\itshape,text=barblue,anchor=west] at (101,-119) {MQTT/TLS};
+\draw[darr] (tl.east) -- (115.5,-59) |- (val.west);
+\draw[darr] (pd) -- (val);
+\end{tikzpicture}
+
+\par\vspace{3mm}
+\begin{tikzpicture}[font=\scriptsize]
+\node[vbox=6mm,minimum height=4mm] (a) {}; \node[right=1mm of a] (at) {implemented, validated on real devices};
+\node[bbox=6mm,minimum height=4mm,right=4mm of at] (b) {}; \node[right=1mm of b] (bt) {implemented and tested};
+\node[obox=6mm,minimum height=4mm,below=2mm of a] (c) {}; \node[right=1mm of c] {partial / existing prototype};
+\node[gbox=6mm,minimum height=4mm,below=2mm of b] (d) {}; \node[right=1mm of d] {planned};
+\end{tikzpicture}

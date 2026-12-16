@@ -3,6 +3,8 @@ title: Security model
 description: The layers that protect the MQTT/TLS transport, and what each one stops.
 ---
 
+import Figure from '../../../components/Figure.astro';
+
 Each security layer of the MQTT/TLS transport closes one specific attack:
 
 | Layer | Stops | Configured in |
@@ -15,6 +17,14 @@ Each security layer of the MQTT/TLS transport closes one specific attack:
 | Session token per registration | stale agent copies; reports from an old registration | Core (automatic) |
 | Attempt fencing | late or misdirected results completing a retry | Core (automatic) |
 | Plain TCP refused to non-local brokers | an accidental unencrypted deployment | Core and agents |
+
+## The message sequence
+
+<Figure name="mqtt-sequence" alt="Sequence diagram between node agent, Mosquitto broker and Phoenix Core: TLS login, registration, heartbeats, task, ack, started, result, fence check, cancel and last will" maxWidth="720px">
+	Version 1 of the protocol. All topics start with `phoenix/v1/nodes/<deviceId>/`, except
+	`core/status`. Dashed: QoS 0 or conditional. The full rules are in the
+	[protocol reference](/reference/mqtt-protocol/).
+</Figure>
 
 ## Why the device id is trustworthy
 

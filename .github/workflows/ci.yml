@@ -53,7 +53,7 @@ jobs:
 
       - name: Check for tracked build output
         run: |
-          tracked=$(git ls-files | grep -E '^(dist|node_modules|\.astro|\.sources)/|^src/content/docs/(reference/(mqtt-protocol|http-push-protocol)\.md|project/changelog/)' || true)
+          tracked=$(git ls-files | grep -E '^(dist|node_modules|\.astro|\.sources)/|^src/content/docs/(reference/(mqtt-protocol|http-push-protocol|http-pull-protocol)\.md|project/changelog/)' || true)
           if [ -n "$tracked" ]; then
             echo "::error::Build output or synced pages are tracked:"
             echo "$tracked"

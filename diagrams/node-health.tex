@@ -1,0 +1,14 @@
+% node-health: drawn with the styles in _styles.tex. Build with: npm run diagrams
+\begin{tikzpicture}[font=\footnotesize,
+  state/.style={draw=linegrey,rounded corners=6pt,minimum width=24mm,minimum height=9mm,align=center}]
+\node[state,fill=boxgreen] (on) at (0,0) {\texttt{ONLINE}};
+\node[state,fill=boxorange,right=28mm of on] (deg) {\texttt{DEGRADED}};
+\node[state,fill=boxgrey,right=28mm of deg] (off) {\texttt{OFFLINE}};
+\draw[arr] (on) to[bend left=18] node[above,font=\scriptsize]{20\,s without heartbeat} (deg);
+\draw[arr] (deg) to[bend left=18] node[below,font=\scriptsize]{heartbeat resumes} (on);
+\draw[arr] (deg) -- node[above,font=\scriptsize]{60\,s without heartbeat} (off);
+\draw[arr] (off.south) -- ++(0,-15mm) -| node[pos=0.25,below,font=\scriptsize]{re-registration (same \texttt{nodeId} restored)} (on.south);
+\draw[arr] (on) edge[loop above] node[above,font=\scriptsize]{heartbeat (every 5\,s)} (on);
+\node[lbl,below=2mm of deg] {suspicion only:\\ nothing in flight touched};
+\node[lbl,above=2mm of off,text width=34mm] {decision: in-flight attempts abandoned and re-placed};
+\end{tikzpicture}

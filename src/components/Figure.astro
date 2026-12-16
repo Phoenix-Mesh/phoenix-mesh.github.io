@@ -1,0 +1,30 @@
+---
+// A diagram from public/figures/, in the version that matches the current theme.
+// Click to see it full size.
+//
+//   <Figure name="architecture" alt="…">Caption, with **Markdown**.</Figure>
+//
+// `name` is the file name without -light.svg / -dark.svg (see diagrams/).
+interface Props {
+	name: string;
+	alt: string;
+	/** Widest the diagram is drawn, in CSS units. */
+	maxWidth?: string;
+}
+
+const { name, alt, maxWidth = '100%' } = Astro.props;
+const base = `/figures/${name}`;
+---
+
+<figure class="phx-figure not-content" style={`--phx-figure-max: ${maxWidth}`}>
+	<button type="button" class="phx-zoom" aria-label={`Enlarge: ${alt}`}>
+		<img class="phx-light" src={`${base}-light.svg`} alt={alt} loading="lazy" decoding="async" />
+		<img class="phx-dark" src={`${base}-dark.svg`} alt={alt} loading="lazy" decoding="async" />
+	</button>
+	{Astro.slots.has('default') && <figcaption><slot /></figcaption>}
+</figure>
+
+<script>
+	import { attachZoom } from './zoom';
+	attachZoom();
+</script>

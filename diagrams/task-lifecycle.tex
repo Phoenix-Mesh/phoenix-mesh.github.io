@@ -1,0 +1,19 @@
+% task-lifecycle: drawn with the styles in _styles.tex. Build with: npm run diagrams
+\begin{tikzpicture}[font=\footnotesize,
+  state/.style={draw=linegrey,rounded corners=6pt,minimum width=22mm,minimum height=8mm,align=center}]
+\node[state,fill=boxgrey] (acc) at (0,0) {\texttt{ACCEPTED}};
+\node[state,fill=boxblue,right=12mm of acc] (del) {\texttt{DELIVERED}};
+\node[state,fill=boxorange,right=12mm of del] (sta) {\texttt{STARTED}};
+\node[state,fill=boxgreen,right=16mm of sta,very thick] (com) {\texttt{COMPLETED}};
+\node[state,fill=white,very thick,below=16mm of del] (fail) {\texttt{FAILED}};
+\node[state,fill=white,very thick,dashed,below=16mm of sta] (aban) {\texttt{ABANDONED}};
+\draw[arr] (acc) -- node[above,font=\scriptsize]{ack / poll} (del);
+\draw[arr] (del) -- node[above,font=\scriptsize]{started} (sta);
+\draw[arr] (sta) -- node[above,font=\scriptsize]{success} (com);
+\draw[arr] (acc.south) |- node[pos=0.3,right,font=\scriptsize,align=left]{delivery timeout\\ or unreachable} (fail.west);
+\draw[arr] (del.south) -- node[right,font=\scriptsize,align=left]{execution\\ timeout} (fail.north);
+\draw[arr] (sta.south west) -- node[above left,font=\scriptsize,pos=0.4]{error} (fail.north east);
+\draw[arr,dashed] (sta.south) -- node[right,font=\scriptsize,align=left]{node\\ \texttt{OFFLINE}} (aban.north);
+\draw[darr] (fail.south) -- ++(0,-6mm) -| node[pos=0.25,below,font=\scriptsize]{re-admit as attempt $k{+}1$ (bounded)} ([xshift=-6mm]acc.west) -- (acc.west);
+\draw[darr] (aban.south) -- ++(0,-6mm) -| (fail.south);
+\end{tikzpicture}

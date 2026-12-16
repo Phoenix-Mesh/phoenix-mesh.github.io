@@ -3,15 +3,15 @@ title: Task lifecycle
 description: Attempts, delivery and execution timeouts, failure classification, recovery and attempt fencing.
 ---
 
+import Figure from '../../../components/Figure.astro';
+
 A task may be tried several times, possibly on different nodes. Each try is an **attempt** with
 its own id and number, and every transport reports the same lifecycle for it.
 
-```text
-ACCEPTED ──► DELIVERED ──► STARTED ──► COMPLETED
-    │            │            │
-    └────────────┴────────────┴──► FAILED      (known failure, with a reason)
-    └────────────┴────────────┴──► ABANDONED   (outcome unknown: the node went OFFLINE)
-```
+<Figure name="task-lifecycle" alt="State diagram: ACCEPTED, DELIVERED, STARTED, COMPLETED, with FAILED and ABANDONED, and re-admission as the next attempt" maxWidth="720px">
+	`COMPLETED` always means the node succeeded. `FAILED` carries a reason. `ABANDONED` means the
+	outcome is unknown. Both re-admit the task as the next attempt, within a budget.
+</Figure>
 
 - **ACCEPTED**: placed on a node, with capacity reserved.
 - **DELIVERED**: the node has the task (it polled it, Core pushed it, or the agent acknowledged it
