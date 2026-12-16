@@ -3,6 +3,8 @@ title: Architecture
 description: How Phoenix Core is assembled through Inversion of Control, and how it reaches nodes over three transports.
 ---
 
+import Figure from '../../../components/Figure.astro';
+
 Phoenix separates **what must happen to a task** (admission, placement, dispatch, timeouts,
 recovery) from **how a particular device is reached and made to run it**. The first part lives in
 Phoenix Core and is written only against interfaces. The second is supplied by plug-ins (hardware
@@ -11,24 +13,10 @@ together at startup, so the control logic never names a concrete device type.
 
 ## Layers
 
-```text
- Operator console (Lanterna TUI) ─────────────── nodes, tasks, events, manual dispatch
-        │
- ┌──────▼──────────────────────────── Phoenix Core (Java 21, Guice) ───────────────────────┐
- │ TaskAdmission ─► PendingTaskQueue ─► GreedyCostScheduler ─► PlacementReservations       │
- │                                         │ cost model                                    │
- │ DeviceRegistry, NodeAttachments          ▼                                              │
- │ NodeHealthMonitor ◄── heartbeats   TaskDispatcher ─► TaskLifecycleService (+ timeouts)  │
- │ TaskRecoveryManager ◄── failures         │                                              │
- │                                    AdapterRegistry (Guice MapBinder)                    │
- │                                    linux │ android │ esp32   (IHardwareAdapter)         │
- │                                          ▼                                              │
- │                              NodeTransportRouter (NodeAgentClient)                      │
- │                         HTTP pull │ HTTP push │ MQTT/TLS                                │
- └──────────────────────────────────────────┼──────────────────────────────────────────────┘
-                                            ▼
-                     Android agent · Linux agent · Python reference agent · (ESP32, planned)
-```
+<Figure name="architecture" alt="Phoenix architecture: operator console, Phoenix Core, the transports, the device agents and the planned validation subsystem" maxWidth="760px">
+	Green: validated on real devices. Blue: implemented and tested. Orange: partial. Grey and dashed:
+	planned.
+</Figure>
 
 | Package | Responsibility |
 | --- | --- |
@@ -48,16 +36,10 @@ Every service is bound to an interface in one Guice module, `PhoenixModule`, and
 are singletons. That way the transports, the dispatcher and the health monitor all see the same
 registry, lifecycle ledger and reservations.
 
-```text
- TaskDispatcher
-    ├─► TaskScheduler        = GreedyCostScheduler              (Strategy)
-    │      └─► PlacementCostModel = WeightedPlacementCostModel  (Strategy)
-    ├─► IHardwareAdapter     = Linux | Android | ESP32 adapter  (Adapter)
-    │      └─► NodeAgentClient = NodeTransportRouter            (Bridge to the wire protocol)
-    │             └─► HTTP push | HTTP pull | MQTT
- NodeHealthMonitor
-    └─► NodeOfflineListener  = InFlightAttemptReconciler, MQTT gateway   (Observer)
-```
+<Figure name="ioc-wiring" alt="Class diagram of Phoenix Core's IoC wiring, grouped into Strategy, Adapter/Bridge and Observer" maxWidth="760px">
+	Orange: interfaces. Blue: the classes bound to them by `PhoenixModule`. Each group is one design
+	pattern.
+</Figure>
 
 What that buys:
 
@@ -89,6 +71,30 @@ keeps its node identity when it moves from HTTP to MQTT.
 HTTP pull came first because a phone can always open an outbound connection, while the laptop often
 can't reach the phone across hotspots, NAT and firewalls. MQTT keeps that outbound-only connection
 and adds push delivery, per-device authentication and access control.
+
+## End to end
+
+From a device switching on to a result, every task goes through the same twelve steps, whatever the
+transport:
+
+<Figure name="workflow" alt="Twelve-step workflow: bootstrap, register, heartbeat, submit, eligibility, cost and select, reserve, dispatch, deliver, execute, result, failure and re-admission" maxWidth="760px">
+	Grey: node bootstrap and liveness. Blue: admission and placement. Orange: dispatch and execution.
+	Green: the outcome.
+</Figure>
+
+## Design principles
+
+- **Real nodes are authoritative.** Core doesn't make up a fleet: nodes enter the registry by
+  registering.
+- **Hardware details stay behind adapters.** Orchestration depends on `IHardwareAdapter`, never on
+  a concrete device.
+- **The transport is replaceable.** HTTP pull, HTTP push and MQTT/TLS share one lifecycle contract,
+  one timeout policy and one node identity table. Adding a transport touches neither the scheduler
+  nor the dispatcher.
+- **Scheduling is separate from execution.** The scheduler chooses a node, and adapters and
+  transports carry the work there.
+- **Measure before optimising.** The greedy scheduler is the baseline. More advanced placement
+  must beat it on measurements from real heterogeneous devices.
 
 ## Read next
 

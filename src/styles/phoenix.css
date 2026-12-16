@@ -1,17 +1,295 @@
-/* Phoenix accent: the ember of the organisation logo. */
+/* Phoenix theme: the ink, cream and ember of the Phoenix Mesh logo. */
+
 :root {
-	--sl-color-accent-low: #3b1608;
-	--sl-color-accent: #e0531f;
-	--sl-color-accent-high: #ffd2bd;
+	--sl-font: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--sl-font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+	--phx-ember: #e8581f;
+	--phx-ink: #12161c;
+	--phx-cream: #f4f1ec;
+
+	/* Dark theme (Starlight's default scale) */
+	--sl-color-accent-low: #3a1a0c;
+	--sl-color-accent: #f06a32;
+	--sl-color-accent-high: #ffd9c7;
+	--sl-color-white: #f8f6f2;
+	--sl-color-gray-1: #edeae4;
+	--sl-color-gray-2: #c9c5be;
+	--sl-color-gray-3: #8f949c;
+	--sl-color-gray-4: #4c525c;
+	--sl-color-gray-5: #2c323b;
+	--sl-color-gray-6: #1b2028;
+	--sl-color-black: #12161c;
 }
 
 :root[data-theme='light'] {
-	--sl-color-accent-low: #ffe2d6;
-	--sl-color-accent: #c2410c;
-	--sl-color-accent-high: #5c1d06;
+	--sl-color-accent-low: #fde3d6;
+	--sl-color-accent: #c2470f;
+	--sl-color-accent-high: #5a1d05;
+	--sl-color-white: #12161c;
+	--sl-color-gray-1: #20252c;
+	--sl-color-gray-2: #363b43;
+	--sl-color-gray-3: #5f646c;
+	--sl-color-gray-4: #8e8a84;
+	--sl-color-gray-5: #cfcac2;
+	--sl-color-gray-6: #ebe7e0;
+	--sl-color-gray-7: #f4f1ec;
+	--sl-color-black: #fbfaf7;
 }
 
-/* Tables carry most reference material: keep them readable. */
+/* ---------- Typography ---------- */
+
+.sl-markdown-content :is(h1, h2, h3) {
+	letter-spacing: -0.015em;
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+	padding-bottom: 0.35rem;
+	border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+.sl-markdown-content :not(pre) > code {
+	border-radius: 0.3rem;
+}
+
+/* ---------- Home page ---------- */
+
+[data-has-hero] .page {
+	background:
+		radial-gradient(48rem 26rem at 82% 4rem, color-mix(in srgb, var(--phx-ember) 20%, transparent), transparent 70%),
+		radial-gradient(40rem 30rem at -10% 30rem, color-mix(in srgb, var(--phx-ember) 7%, transparent), transparent 70%),
+		var(--sl-color-black);
+}
+
+[data-has-hero] header.header {
+	background: color-mix(in srgb, var(--sl-color-black) 75%, transparent);
+	backdrop-filter: blur(12px);
+}
+
+.hero {
+	padding-block: clamp(2.5rem, 6vw, 5rem) clamp(2rem, 4vw, 3.5rem);
+}
+
+.hero h1 {
+	font-size: clamp(2.6rem, 6vw, 4.2rem);
+	font-weight: 750;
+	letter-spacing: -0.035em;
+	line-height: 1.02;
+}
+
+.hero .tagline {
+	font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+	color: var(--sl-color-gray-2);
+	max-width: 34rem;
+}
+
+.hero > img,
+.hero > .hero-html {
+	filter: drop-shadow(0 1.5rem 3rem color-mix(in srgb, var(--phx-ember) 35%, transparent));
+}
+
+.phx-eyebrow {
+	display: inline-flex;
+	gap: 0.5rem;
+	align-items: center;
+	margin: 0 0 0.75rem;
+	padding: 0.2rem 0.7rem;
+	border: 1px solid color-mix(in srgb, var(--sl-color-accent) 45%, transparent);
+	border-radius: 999px;
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--sl-color-accent-high);
+	background: color-mix(in srgb, var(--sl-color-accent-low) 60%, transparent);
+}
+
+.phx-eyebrow::before {
+	content: '';
+	width: 0.45rem;
+	height: 0.45rem;
+	border-radius: 50%;
+	background: var(--phx-ember);
+	box-shadow: 0 0 0.6rem var(--phx-ember);
+}
+
+/* Key facts under the hero */
+.phx-stats {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+	gap: 1rem;
+	margin: 0 0 2.5rem;
+}
+
+.phx-stats > div {
+	padding: 1rem 1.1rem;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.75rem;
+	background: color-mix(in srgb, var(--sl-color-gray-6) 70%, transparent);
+}
+
+.phx-stats strong {
+	display: block;
+	font-size: 1.6rem;
+	font-weight: 750;
+	letter-spacing: -0.03em;
+	color: var(--sl-color-white);
+}
+
+.phx-stats span {
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-3);
+}
+
+.phx-section-lead {
+	max-width: 42rem;
+	color: var(--sl-color-gray-2);
+}
+
+/* ---------- Cards ---------- */
+
+.card,
+.sl-link-card {
+	border-radius: 0.75rem;
+	transition:
+		transform 150ms ease,
+		border-color 150ms ease,
+		box-shadow 150ms ease;
+}
+
+.card:hover,
+.sl-link-card:hover {
+	transform: translateY(-2px);
+	border-color: color-mix(in srgb, var(--sl-color-accent) 60%, var(--sl-color-gray-5));
+	box-shadow: 0 0.75rem 2rem -1rem color-mix(in srgb, var(--phx-ember) 45%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.card,
+	.sl-link-card {
+		transition: none;
+	}
+	.card:hover,
+	.sl-link-card:hover {
+		transform: none;
+	}
+}
+
+/* ---------- Figures and screenshots ---------- */
+
+.phx-figure {
+	margin: 1.75rem 0;
+}
+
+.phx-figure .phx-zoom {
+	display: block;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: zoom-in;
+}
+
+.phx-figure img {
+	display: block;
+	width: 100%;
+	max-width: var(--phx-figure-max, 100%);
+	height: auto;
+	margin-inline: auto;
+}
+
+.phx-figure:not(.phx-shot) .phx-zoom {
+	padding: 1.25rem;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.75rem;
+	background: var(--sl-color-black);
+}
+
+:root[data-theme='light'] .phx-figure:not(.phx-shot) .phx-zoom {
+	background: #fff;
+}
+
+:root[data-theme='dark'] .phx-figure .phx-light,
+:root[data-theme='light'] .phx-figure .phx-dark {
+	display: none;
+}
+
+.phx-shot img {
+	border-radius: 0.75rem;
+	border: 1px solid var(--sl-color-hairline);
+	box-shadow: 0 1.25rem 3rem -1.5rem rgb(0 0 0 / 0.55);
+}
+
+.phx-device img {
+	max-width: 20rem;
+	border-radius: 1.4rem;
+	border: 6px solid #0b0d11;
+}
+
+.phx-figure figcaption {
+	margin-top: 0.7rem;
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-3);
+	text-align: center;
+}
+
+.phx-figure figcaption code {
+	font-size: 0.85em;
+}
+
+/* Several screenshots side by side */
+.phx-gallery {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+	gap: 1.25rem;
+	align-items: start;
+	margin: 1.75rem 0;
+}
+
+.phx-gallery .phx-figure {
+	margin: 0;
+}
+
+/* ---------- Lightbox ---------- */
+
+.phx-lightbox {
+	max-width: 96vw;
+	max-height: 94vh;
+	padding: 0;
+	border: 0;
+	border-radius: 0.75rem;
+	background: var(--sl-color-black);
+	cursor: zoom-out;
+	overflow: auto;
+}
+
+.phx-lightbox::backdrop {
+	background: rgb(6 8 11 / 0.85);
+	backdrop-filter: blur(4px);
+}
+
+.phx-lightbox img {
+	display: block;
+	width: min(1800px, 94vw);
+	height: auto;
+	padding: 1rem;
+}
+
+.phx-lightbox-close {
+	position: sticky;
+	top: 0.5rem;
+	float: right;
+	margin: 0.5rem;
+	padding: 0.25rem 0.6rem;
+	border: 1px solid var(--sl-color-gray-5);
+	border-radius: 0.4rem;
+	background: var(--sl-color-gray-6);
+	color: var(--sl-color-white);
+	cursor: pointer;
+}
+
+/* ---------- Tables ---------- */
+
 .sl-markdown-content table {
 	display: table;
 	width: 100%;
@@ -19,4 +297,127 @@
 
 .sl-markdown-content table code {
 	white-space: nowrap;
+}
+
+.sl-markdown-content th {
+	background: var(--sl-color-gray-6);
+}
+
+/* Result badges in tables: <span class="phx-pass">PASS</span> */
+.phx-pass,
+.phx-partial,
+.phx-unverified {
+	display: inline-block;
+	padding: 0.05rem 0.5rem;
+	border-radius: 999px;
+	font-size: var(--sl-text-xs);
+	font-weight: 650;
+	white-space: nowrap;
+}
+
+.phx-pass {
+	background: color-mix(in srgb, #2f9e5b 22%, transparent);
+	color: color-mix(in srgb, #2f9e5b 75%, var(--sl-color-white));
+}
+
+.phx-partial {
+	background: color-mix(in srgb, var(--phx-ember) 22%, transparent);
+	color: color-mix(in srgb, var(--phx-ember) 75%, var(--sl-color-white));
+}
+
+.phx-unverified {
+	background: var(--sl-color-gray-5);
+	color: var(--sl-color-gray-2);
+}
+
+/* ---------- Hero: devices orbiting the mark ---------- */
+
+.hero h1 .phx-eyebrow {
+	display: flex;
+	width: fit-content;
+	margin-bottom: 1.1rem;
+	font-size: 0.75rem;
+	line-height: 1.6;
+	letter-spacing: 0.06em;
+}
+
+.phx-orbit {
+	position: relative;
+	width: min(24rem, 78vw);
+	aspect-ratio: 1;
+	margin-inline: auto;
+}
+
+.phx-orbit-mark {
+	position: absolute;
+	inset: 29% 32%;
+	width: 36%;
+	height: auto;
+	filter: drop-shadow(0 1.25rem 2.5rem color-mix(in srgb, var(--phx-ember) 45%, transparent));
+}
+
+:root[data-theme='dark'] .phx-orbit-light,
+:root[data-theme='light'] .phx-orbit-dark {
+	display: none;
+}
+
+.phx-ring {
+	position: absolute;
+	border: 1px dashed color-mix(in srgb, var(--sl-color-gray-3) 55%, transparent);
+	border-radius: 50%;
+	animation: phx-spin linear infinite;
+}
+
+.phx-ring-1 { inset: 14%; animation-duration: 24s; }
+.phx-ring-2 { inset: 5%; animation-duration: 38s; animation-direction: reverse; }
+.phx-ring-3 { inset: -3%; animation-duration: 56s; border-style: dotted; }
+
+/* The devices: small nodes on the rings */
+.phx-ring i {
+	position: absolute;
+	top: -0.45rem;
+	left: calc(50% - 0.45rem);
+	width: 0.9rem;
+	height: 0.9rem;
+	border-radius: 0.25rem;
+	background: var(--sl-color-gray-1);
+	box-shadow: 0 0 0 3px var(--sl-color-black);
+}
+
+.phx-ring i + i {
+	top: auto;
+	bottom: -0.45rem;
+}
+
+.phx-ring-1 i {
+	background: var(--phx-ember);
+	border-radius: 50%;
+	box-shadow:
+		0 0 0 3px var(--sl-color-black),
+		0 0 0.9rem var(--phx-ember);
+}
+
+.phx-ring-3 i {
+	width: 0.7rem;
+	height: 1.1rem;
+	border-radius: 0.2rem;
+}
+
+@keyframes phx-spin {
+	to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.phx-ring { animation: none; }
+}
+
+/* Grid children line up: undo the markdown sibling spacing. */
+.sl-markdown-content :is(.phx-stats, .phx-gallery) > * {
+	margin-top: 0;
+}
+
+@media (max-width: 50rem) {
+	.hero h1 .phx-eyebrow {
+		margin-inline: auto;
+	}
 }

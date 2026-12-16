@@ -10,18 +10,28 @@ export default defineConfig({
 			title: 'Phoenix',
 			description:
 				'Documentation for Phoenix, a lightweight IoC-based orchestrator that turns heterogeneous and legacy devices into one edge cluster.',
-			logo: { light: './src/assets/phoenix-mark.svg', dark: './src/assets/phoenix-mark-dark.svg', alt: 'Phoenix' },
+			logo: { light: './src/assets/brand/mark-for-light.svg', dark: './src/assets/brand/mark-for-dark.svg', alt: 'Phoenix' },
 			favicon: '/favicon.svg',
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/Phoenix-Mesh' }],
 			editLink: { baseUrl: 'https://github.com/Phoenix-Mesh/phoenix-mesh.github.io/edit/main/' },
 			lastUpdated: true,
-			customCss: ['./src/styles/phoenix.css'],
+			customCss: [
+				'@fontsource-variable/inter',
+				'@fontsource-variable/jetbrains-mono',
+				'./src/styles/phoenix.css',
+			],
+			head: [
+				{ tag: 'meta', attrs: { property: 'og:image', content: 'https://phoenix-mesh.github.io/brand/avatar-dark.png' } },
+				{ tag: 'meta', attrs: { name: 'twitter:card', content: 'summary' } },
+				{ tag: 'meta', attrs: { name: 'theme-color', content: '#12161c' } },
+			],
 			plugins: [starlightLinksValidator({ errorOnLocalLinks: true })],
 			sidebar: [
 				{
 					label: 'Start here',
 					items: [
 						{ label: 'What is Phoenix?', slug: 'start/overview' },
+						{ label: 'See it running', slug: 'start/see-it-running' },
 						{ label: 'Quickstart (one machine)', slug: 'start/quickstart' },
 						{ label: 'Full MQTT/TLS lab', slug: 'start/lab-setup' },
 					],

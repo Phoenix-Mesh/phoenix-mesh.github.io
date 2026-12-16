@@ -3,22 +3,15 @@ title: Node health
 description: How heartbeats decide whether a node is ONLINE, DEGRADED or OFFLINE, and what each state does to work in flight.
 ---
 
+import Figure from '../../../components/Figure.astro';
+
 Node health is decided from **heartbeats only**, never from the state of a connection. A TCP
 connection can look alive while the device is frozen, and a device can be fine while its connection
 is being re-established.
 
-```text
-            heartbeat every 5 s
-           ┌──────────────┐
-           ▼              │
-        ONLINE ───────────┘
-           │  20 s without a heartbeat
-           ▼
-       DEGRADED ──── heartbeat resumes ───► ONLINE
-           │  60 s without a heartbeat
-           ▼
-        OFFLINE ──── registers again (same node id) ───► ONLINE
-```
+<Figure name="node-health" alt="State diagram: ONLINE, DEGRADED after 20 s without a heartbeat, OFFLINE after 60 s, back to ONLINE on heartbeat or re-registration" maxWidth="640px">
+	Thresholds of `NodeHealthMonitor` in v0.3.0.
+</Figure>
 
 | State | Meaning | Effect on work |
 | --- | --- | --- |

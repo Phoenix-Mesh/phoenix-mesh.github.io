@@ -1,0 +1,54 @@
+% ioc-wiring: drawn with the styles in _styles.tex. Build with: npm run diagrams
+\begin{tikzpicture}[font=\scriptsize,
+  iface/.style={draw=linegrey,fill=boxorange,rounded corners=1pt,align=center,text width=31mm,minimum height=9mm},
+  impl/.style={draw=linegrey,fill=boxblue,rounded corners=1pt,align=center,text width=27mm,minimum height=6mm},
+  realize/.style={-{Triangle[open]},dashed,thick},
+  uses/.style={->,thick}]
+\node[draw=black,fill=boxgrey,thick,align=center,text width=34mm,minimum height=9mm] (disp) at (0,0) {\textbf{TaskDispatcher}};
+% strategy
+\node[iface] (ts) at (-5.5,-1.9) {\guillemotleft interface\guillemotright\\ \textbf{TaskScheduler}};
+\node[impl,below=5mm of ts] (gcs) {GreedyCostScheduler};
+\node[iface,below=5mm of gcs] (pcm) {\guillemotleft interface\guillemotright\\ \textbf{PlacementCostModel}};
+\node[impl,below=5mm of pcm] (wpcm) {WeightedPlacement\\ CostModel};
+% adapter
+\node[iface] (iha) at (0,-1.9) {\guillemotleft interface\guillemotright\\ \textbf{IHardwareAdapter}};
+\node[impl,below=5mm of iha] (aa) {AndroidAdapter};
+\node[impl,left=1mm of aa,text width=13mm] (la) {Linux};
+\node[impl,right=1mm of aa,text width=13mm,fill=boxorange] (ea) {ESP32};
+\node[iface,below=5mm of aa] (nac) {\guillemotleft interface\guillemotright\\ \textbf{NodeAgentClient}};
+\node[impl,below=5mm of nac] (ntr) {NodeTransportRouter};
+\node[impl,below=4mm of ntr,text width=12mm] (h2) {HTTP push};
+\node[impl,left=1mm of h2,text width=12mm] (h1) {HTTP pull};
+\node[impl,right=1mm of h2,text width=12mm,fill=boxgreen] (m) {MQTT};
+% observer
+\node[draw=black,fill=boxgrey,align=center,text width=31mm,minimum height=9mm] (nhm) at (5.5,-1.9) {\textbf{NodeHealthMonitor}};
+\node[iface,below=5mm of nhm] (nol) {\guillemotleft interface\guillemotright\\ \textbf{NodeOfflineListener}};
+\node[impl,below=5mm of nol] (rec) {InFlightAttempt\\ Reconciler};
+\node[impl,below=3mm of rec] (mq2) {MQTT gateway\\ (wake attempts)};
+% edges
+\draw[uses] (disp.west) -| (ts.north);
+\draw[uses] (disp.south) -- (iha.north);
+\draw[realize] (gcs) -- (ts);
+\draw[uses] (gcs) -- (pcm);
+\draw[realize] (wpcm) -- (pcm);
+\draw[realize] (aa) -- (iha);
+\draw[realize] (la.north) |- (iha.west);
+\draw[realize] (ea.north) |- (iha.east);
+\draw[uses] (aa) -- (nac);
+\draw[realize] (ntr) -- (nac);
+\draw[uses] (ntr) -- (h1.north);
+\draw[uses] (ntr) -- (h2);
+\draw[uses] (ntr) -- (m.north);
+\draw[uses] (nhm) -- node[right,font=\tiny]{notifies} (nol);
+\draw[realize] (rec) -- (nol);
+\draw[realize] (mq2.east) -- ++(3mm,0) |- (nol.east);
+% pattern labels
+\node[draw=barorange,thick,rounded corners,fit=(ts)(wpcm),inner sep=2mm,
+      label={[font=\scriptsize\bfseries,text=barorange]below:Strategy}] {};
+\node[draw=barorange,thick,rounded corners,fit=(iha)(la)(ea)(h1)(m),inner sep=2mm,
+      label={[font=\scriptsize\bfseries,text=barorange]below:Adapter / Bridge}] {};
+\node[draw=barorange,thick,rounded corners,fit=(nhm)(mq2),inner sep=2mm,
+      label={[font=\scriptsize\bfseries,text=barorange]below:Observer}] {};
+% guice
+\node[draw=black,dashed,fill=white,align=center,text width=34mm,minimum height=7mm] at (0,1.25) {\textbf{PhoenixModule} (Guice) binds every interface};
+\end{tikzpicture}

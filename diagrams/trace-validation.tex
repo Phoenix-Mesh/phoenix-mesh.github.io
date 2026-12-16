@@ -1,0 +1,15 @@
+% trace-validation: drawn with the styles in _styles.tex. Build with: npm run diagrams
+\begin{tikzpicture}[font=\scriptsize,node distance=4mm]
+\node[gbox=30mm] (run) at (0,0) {Run Core with real agents under a tracer (JIVE or JDI exporter)};
+\node[gbox=30mm,right=6mm of run] (csv) {Execution trace (JIVE-format CSV)};
+\node[obox=30mm,right=6mm of csv] (act) {Augmented Call Tree builder};
+\node[obox=30mm,right=6mm of act] (rel) {Relation extractor: invocation, aggregation, creation, equality};
+\node[obox=30mm,below=8mm of run] (src) {Java source parser: interface hierarchy of Core};
+\node[obox=30mm,right=6mm of src] (db) {Relations in SQLite (in memory)};
+\node[obox=30mm,right=6mm of db] (sql) {SQL compiled from declarative pattern specifications};
+\node[vbox=30mm,right=6mm of sql] (out) {Detected roles: Strategy, Adapter/Bridge, Observer};
+\draw[arr] (run) -- (csv); \draw[arr] (csv) -- (act); \draw[arr] (act) -- (rel);
+\draw[arr] (rel.south) -- ++(0,-3mm) -| (db.north);
+\draw[arr] (src) -- (act.south west);
+\draw[arr] (src) -- (db); \draw[arr] (db) -- (sql); \draw[arr] (sql) -- (out);
+\end{tikzpicture}

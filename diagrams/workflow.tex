@@ -1,0 +1,23 @@
+% workflow: drawn with the styles in _styles.tex. Build with: npm run diagrams
+\begin{tikzpicture}[font=\scriptsize,
+  st/.style={draw=linegrey,rounded corners=2pt,align=left,text width=56mm,minimum height=8mm,inner sep=3pt},
+  num/.style={circle,draw=black,fill=white,inner sep=0.5pt,minimum size=4mm,font=\tiny\bfseries}]
+\node[st,fill=boxgrey] (s1) at (0,0) {\textbf{1. Bootstrap}: agent starts with a persistent \texttt{deviceId}; connects over HTTP or MQTT/TLS};
+\node[st,fill=boxgrey,below=3mm of s1] (s2) {\textbf{2. Register}: profile (class, cores, memory, capabilities, features); enrollment token; Core assigns \texttt{nodeId} and a session token};
+\node[st,fill=boxgrey,below=3mm of s2] (s3) {\textbf{3. Heartbeat} every 5\,s: CPU, free RAM, active tasks, queue, latency, energy $\rightarrow$ registry and health monitor};
+\node[st,fill=boxblue,below=3mm of s3] (s4) {\textbf{4. Submit}: task with type, parameters and requirements enters \texttt{TaskAdmission}};
+\node[st,fill=boxblue,below=3mm of s4] (s5) {\textbf{5. Eligibility}: CPU, memory, hardware class, capabilities, max latency (hard constraints)};
+\node[st,fill=boxblue,below=3mm of s5] (s6) {\textbf{6. Cost and select}: weighted cost per eligible node, greedy argmin; no node $\rightarrow$ wait in FIFO queue};
+\node[st,fill=boxorange,right=8mm of s1] (s7) {\textbf{7. Reserve} the node's capacity for this attempt; open an attempt (id, number) in the lifecycle ledger};
+\node[st,fill=boxorange,below=3mm of s7] (s8) {\textbf{8. Dispatch}: \texttt{AdapterRegistry} resolves the adapter; router picks the node's transport};
+\node[st,fill=boxorange,below=3mm of s8] (s9) {\textbf{9. Deliver}: node polls, is pushed to, or receives \texttt{down/task}; \texttt{ack} marks \texttt{DELIVERED}, \texttt{started} marks \texttt{STARTED}};
+\node[st,fill=boxorange,below=3mm of s9] (s10) {\textbf{10. Execute natively} on the device (Monte-Carlo $\pi$ in v0.3.0)};
+\node[st,fill=boxgreen,below=3mm of s10] (s11) {\textbf{11. Result}: accepted only if attempt id, device and session match $\rightarrow$ \texttt{COMPLETED}; reservation released};
+\node[st,fill=boxgreen,below=3mm of s11] (s12) {\textbf{12. Failure}: classify (delivery/execution timeout, unreachable, transport, offline) $\rightarrow$ recovery manager re-admits within budget};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s7/s8,s8/s9,s9/s10,s10/s11}
+  \draw[arr] (\a) -- (\b);
+\draw[arr] (s6.east) -- ++(4mm,0) |- (s7.west);
+\draw[arr] (s10.east) -- ++(3mm,0) |- (s12.east);
+\draw[darr] (s12.south) -- ++(0,-4mm) -| ([xshift=-5mm]s4.west) -- (s4.west);
+\node[lbl,below=5mm of s12,xshift=-30mm] {re-admission with a fresh waiting window (at most \texttt{maxRecoveryCycles})};
+\end{tikzpicture}

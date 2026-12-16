@@ -1,0 +1,24 @@
+% mqtt-sequence: drawn with the styles in _styles.tex. Build with: npm run diagrams
+\begin{tikzpicture}[font=\scriptsize]
+\def\xa{0} \def\xb{6} \def\xc{12}
+\node[vbox=30mm] (A) at (\xa,0) {\textbf{Node agent}};
+\node[gbox=30mm] (B) at (\xb,0) {\textbf{Mosquitto broker}};
+\node[bbox=30mm] (C) at (\xc,0) {\textbf{Phoenix Core}};
+\foreach \x in {\xa,\xb,\xc} \draw[linegrey,dashed] (\x,-0.45) -- (\x,-11.4);
+\newcommand{\msg}[5][]{\draw[->,thick,#1] (#2,#4) -- node[above,font=\scriptsize,fill=white,inner sep=1pt]{#5} (#3,#4);}
+\msg{\xc}{\xb}{-0.9}{\texttt{core/status} (retained, last will)}
+\msg{\xa}{\xb}{-1.6}{TLS handshake, device user + password}
+\draw[->,thick] (\xb,-2.1) -- node[above,fill=white,inner sep=1pt]{ACL: only \texttt{nodes/\{deviceId\}/\#}} (\xa,-2.1);
+\msg{\xa}{\xc}{-2.9}{\texttt{up/register} \{profile, requestId, enrollment token\}}
+\msg{\xc}{\xa}{-3.6}{\texttt{down/registered} \{nodeId, session token\}}
+\msg[dashed]{\xa}{\xc}{-4.4}{\texttt{up/heartbeat} every 5\,s (QoS 0)}
+\msg{\xc}{\xa}{-5.3}{\texttt{down/task} \{taskId, attemptId, attempt no., params\}}
+\msg{\xa}{\xc}{-6.0}{\texttt{up/ack} $\Rightarrow$ \texttt{DELIVERED}}
+\msg{\xa}{\xc}{-6.7}{\texttt{up/started} $\Rightarrow$ \texttt{STARTED} (optional)}
+\draw[fill=boxorange,draw=linegrey] (-0.35,-7.0) rectangle (0.35,-8.0);
+\node[right,font=\scriptsize] at (0.4,-7.5) {native execution};
+\msg{\xa}{\xc}{-8.5}{\texttt{up/result} \{taskId, attemptId, session, status, output\}}
+\node[draw=linegrey,fill=boxgreen,font=\scriptsize,align=center] at (\xc,-9.2) {fence check $\Rightarrow$ \texttt{COMPLETED}};
+\msg[dashed]{\xc}{\xa}{-10.1}{\texttt{down/cancel} if Core stopped waiting}
+\msg[dashed]{\xa}{\xb}{-10.9}{\texttt{up/status} last will on loss}
+\end{tikzpicture}

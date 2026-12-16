@@ -25,11 +25,15 @@ astro.config.mjs       site settings and the sidebar
 scripts/sync-reference.mjs
                        copies the protocol specifications and changelogs from the code
                        repositories into src/content/docs at build time (not committed)
-src/styles/, src/assets/, public/
-                       theme, logo, favicon
+src/components/        Figure (theme-aware diagram) and Screenshot, both click to enlarge
+diagrams/              TikZ sources of the diagrams; npm run diagrams renders them
+public/figures/        the rendered diagrams, light and dark
+src/assets/screenshots/  screenshots, resized at build time
+src/styles/, src/assets/brand/, public/brand/
+                       theme, fonts and the Phoenix Mesh logo
 ```
 
-The MQTT/TLS and HTTP push protocol pages and the changelogs come from the code repositories.
+The protocol pages and the changelogs come from the code repositories.
 Edit them there. Each page links to its source.
 
 ## Deployment

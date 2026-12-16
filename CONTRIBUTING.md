@@ -27,8 +27,22 @@ npm run build     # full check: sync, build, internal link validation
 - Use placeholder addresses (`192.168.1.20`) and ids. **Never** commit a real password, enrollment
   token or private key, in text or in a screenshot. CI rejects anything that looks like an
   enrollment token.
-- Don't edit the synced pages (`reference/mqtt-protocol`, `reference/http-push-protocol`,
+- Don't edit the synced pages (`reference/mqtt-protocol`, `reference/http-pull-protocol`, `reference/http-push-protocol`,
   `project/changelog/*`). Change the source document in the code repository instead.
+
+## Diagrams and screenshots
+
+- **Diagrams** are TikZ, one file per diagram in `diagrams/`, sharing the styles in
+  `diagrams/_styles.tex`. `npm run diagrams` (or `npm run diagrams -- <name>`) renders each one to
+  `public/figures/<name>-light.svg` and `-dark.svg`. It needs `pdflatex` with TikZ and pgfplots, and
+  `pdftocairo` (Poppler). Commit the SVGs with the source: CI doesn't render diagrams. Use the
+  palette's colour names (`boxblue`, `linegrey`, …) and `black`/`white`, which the dark version
+  swaps automatically. Show a diagram with `<Figure name="…" alt="…">caption</Figure>`.
+- **Screenshots** go in `src/assets/screenshots/` and are shown with
+  `<Screenshot src={…} alt="…">caption</Screenshot>`, which resizes them at build time. Crop or
+  mask anything secret first: passwords, tokens, keys. Device ids and private LAN addresses are fine.
+- **Brand files** are in `public/brand/` (served at `/brand/…`, also used by the READMEs) and
+  `src/assets/brand/`.
 
 ## Continuous integration
 

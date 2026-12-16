@@ -32,6 +32,13 @@ const pages = [
 	},
 	{
 		repo: 'phoenix',
+		path: 'docs/http-pull-protocol.md',
+		slug: 'reference/http-pull-protocol',
+		title: 'HTTP pull protocol',
+		description: 'How agents behind NAT register, send heartbeats, poll Phoenix Core for work and report results over HTTP.',
+	},
+	{
+		repo: 'phoenix',
 		path: 'docs/linux-agent-protocol.md',
 		slug: 'reference/http-push-protocol',
 		title: 'HTTP push protocol',
@@ -80,7 +87,11 @@ function fetchRepo(repo) {
 
 const bySource = new Map(pages.map((page) => [`${page.repo}/${page.path}`, page]));
 
+const site = 'https://phoenix-mesh.github.io';
+
 function rewrite(target, page) {
+	// Links to this site become site-relative, so the link checker covers them.
+	if (target.startsWith(`${site}/`)) return target.slice(site.length);
 	if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(target)) return target;
 	const [file, hash = ''] = target.split('#');
 	const resolved = posix.normalize(posix.join(posix.dirname(page.path), file));

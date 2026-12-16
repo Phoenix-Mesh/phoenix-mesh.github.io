@@ -1,0 +1,16 @@
+% linux-validation: drawn with the styles in _styles.tex. Build with: npm run diagrams
+\begin{tikzpicture}
+\begin{axis}[
+  xbar stacked, bar width=10pt, width=0.85\textwidth, height=34mm,
+  xmin=0, xmax=14, xlabel={Scenarios (of 14)},
+  symbolic y coords={Linux agent}, ytick=data,
+  legend style={at={(0.5,1.08)},anchor=south,legend columns=3,font=\scriptsize},
+  tick label style={font=\scriptsize}, label style={font=\small},
+  nodes near coords, nodes near coords style={font=\scriptsize},
+  enlarge y limits=0.6]
+\addplot[fill=boxgreen,draw=black!60] coordinates {(10,Linux agent)};
+\addplot[fill=boxorange,draw=black!60] coordinates {(2,Linux agent)};
+\addplot[fill=boxgrey,draw=black!60] coordinates {(2,Linux agent)};
+\legend{PASS, PARTIAL, NOT VERIFIED}
+\end{axis}
+\end{tikzpicture}

@@ -2,13 +2,18 @@
 title: What is Phoenix?
 description: The idea behind Phoenix, its three components, and what works today.
 ---
-
+import Figure from '../../../components/Figure.astro';
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 Universities, start-ups and small labs own plenty of capable hardware that sits idle: retired
 laptops, phones and tablets that no longer get updates, small boards. Mainstream orchestrators
 such as Kubernetes, k3s and Oakestra expect every worker to run containers, so most of this
 hardware can't join them.
+
+<Figure name="positioning" alt="Positioning chart: existing orchestrators admit few non-containerised devices; Phoenix targets heterogeneous devices and runtime self-verification" maxWidth="620px">
+	Where Phoenix sits among related work (illustration). Orchestrators such as Kubernetes, k3s and
+	Oakestra expect containers, and placement research mostly runs in simulation.
+</Figure>
 
 Phoenix starts from the opposite assumption: **unlike devices are the normal case**. Each device
 runs a small native agent. A central control plane, **Phoenix Core**, registers the devices,
