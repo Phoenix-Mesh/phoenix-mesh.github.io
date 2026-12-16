@@ -1,0 +1,87 @@
+---
+title: Quickstart (one machine)
+description: Run Phoenix Core and a Linux agent on the same machine over HTTP, and dispatch a first task.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+This runs Core and a Linux agent side by side on one Linux machine over plain HTTP. There is no
+broker and no certificates. It's the quickest way to see a task travel through Phoenix. For real
+devices on your network, continue with the [full MQTT/TLS lab](/start/lab-setup/).
+
+**You need:** Linux, JDK 21 for Core and Java 11 or later for the agent (JDK 21 covers both).
+Check with `java -version`.
+
+<Steps>
+
+1. **Get Phoenix Core.**
+
+    <Tabs syncKey="source">
+    <TabItem label="Release">
+    Download `phoenix-<version>.zip` from the
+    [latest Core release](https://github.com/Phoenix-Mesh/phoenix/releases/latest) and unpack it:
+
+    ```bash
+    unzip phoenix-0.3.0.zip
+    cd phoenix-0.3.0
+    ```
+
+    The launcher is `bin/phoenix`.
+    </TabItem>
+    <TabItem label="From source">
+    ```bash
+    git clone https://github.com/Phoenix-Mesh/phoenix.git
+    cd phoenix
+    ./gradlew installDist
+    ```
+
+    The launcher is `build/install/phoenix/bin/phoenix`.
+    </TabItem>
+    </Tabs>
+
+2. **Start Core** in its own terminal. It opens a full-screen console.
+
+    ```bash
+    env JAVA_OPTS="-Dphoenix.advertiseAddress=127.0.0.1" bin/phoenix
+    ```
+
+    From source, use `build/install/phoenix/bin/phoenix` instead of `bin/phoenix`.
+
+    :::caution[Use the launcher, not `./gradlew run`]
+    The console needs a real terminal. Under Gradle it often fails because `/dev/tty` isn't
+    available. See [Common problems](/troubleshooting/common-problems/#gradlew-run-fails-with-devtty).
+    :::
+
+3. **Start a Linux agent** in a second terminal. Download `phoenix-linux-agent-v0.3.0.jar` from the
+   [latest agent release](https://github.com/Phoenix-Mesh/phoenix-linux-agent/releases/latest),
+   then run it from the folder where you saved it:
+
+    ```bash
+    java -jar phoenix-linux-agent-v0.3.0.jar http://127.0.0.1:8080 9090
+    ```
+
+    The first argument is Core's HTTP address. The second is the port the agent listens on for
+    tasks that Core pushes. Start Core first: the HTTP agent registers once, at startup.
+
+4. **Watch it register.** Your machine appears in the **NODES** panel of the Core console, with its
+   CPU, RAM and round-trip time.
+
+5. **Dispatch a task.** Press <kbd>D</kbd> in the console. The task goes through `ACCEPTED`,
+   `DELIVERED`, `STARTED` and `COMPLETED`, and the result is an estimate of π close to 3.14.
+
+6. **Stop.** Press <kbd>Q</kbd> in the console and <kbd>Ctrl</kbd>+<kbd>C</kbd> in the agent's
+   terminal.
+
+</Steps>
+
+## Try a failure
+
+With a task running, stop the agent with <kbd>Ctrl</kbd>+<kbd>C</kbd>. After 20 seconds without
+heartbeats the node turns `DEGRADED`, and after 60 seconds `OFFLINE`. Anything still in flight on
+it is then abandoned and placed again. [Node health](/concepts/node-health/) explains why the two
+steps differ.
+
+## Next steps
+
+- Connect real devices securely: [Full MQTT/TLS lab](/start/lab-setup/).
+- Learn what the console shows and every setting: [Run Phoenix Core](/guides/run-core/).

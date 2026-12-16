@@ -1,0 +1,69 @@
+---
+title: What is Phoenix?
+description: The idea behind Phoenix, its three components, and what works today.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Universities, start-ups and small labs own plenty of capable hardware that sits idle: retired
+laptops, phones and tablets that no longer get updates, small boards. Mainstream orchestrators
+such as Kubernetes, k3s and Oakestra expect every worker to run containers, so most of this
+hardware can't join them.
+
+Phoenix starts from the opposite assumption: **unlike devices are the normal case**. Each device
+runs a small native agent. A central control plane, **Phoenix Core**, registers the devices,
+watches their health, places each task on the best eligible device and recovers when one
+disappears.
+
+## The pieces
+
+```text
+   Operator console (terminal UI)
+              │
+        Phoenix Core  ──────── scheduler, registry, task lifecycle, recovery
+              │  loopback
+              ▼
+       Mosquitto broker  ◄──── TLS :8883, one account and ACL per device
+         ▲           ▲
+         │           │
+  Android agent   Linux agent         (HTTP pull and HTTP push also supported)
+```
+
+| Component | Runs on | Written in | Repository |
+| --- | --- | --- | --- |
+| **Phoenix Core** | One control node (a laptop is enough) | Java 21, Google Guice | [`phoenix`](https://github.com/Phoenix-Mesh/phoenix) |
+| **Mosquitto broker** | The same control node | Eclipse Mosquitto 2.x | configured from Core's [`deploy/mosquitto`](https://github.com/Phoenix-Mesh/phoenix/tree/main/deploy/mosquitto) |
+| **Android agent** | Phones and tablets, Android 5.0 (API 21) and later | Kotlin | [`phoenix-android-agent`](https://github.com/Phoenix-Mesh/phoenix-android-agent) |
+| **Linux agent** | Any Linux machine with Java 11 or later | Java | [`phoenix-linux-agent`](https://github.com/Phoenix-Mesh/phoenix-linux-agent) |
+| **Reference agent** | Any Linux machine with Python 3.9+ | Python | [`phoenix/agents/python`](https://github.com/Phoenix-Mesh/phoenix/tree/main/agents/python) |
+
+Core reaches every node through the transport the node registered with:
+
+- **MQTT/TLS** (recommended): each device keeps one outbound TLS connection to the broker, and Core
+  pushes work to the device's own topic. Works behind NAT and needs no open port on the device.
+- **HTTP pull**: the device polls Core for work. The original Android transport.
+- **HTTP push**: Core calls the device's HTTP endpoint. The original Linux transport.
+
+The scheduler and dispatcher never see which transport a node uses. See
+[Architecture](/concepts/architecture/) for how that is wired.
+
+## What works today (v0.3.0)
+
+- Registration, heartbeats every 5 seconds, and health tracking (`ONLINE` → `DEGRADED` after 20 s
+  without a heartbeat → `OFFLINE` after 60 s).
+- Weighted-cost placement with hard constraints on CPU, memory, hardware class, capabilities and
+  latency, with every decision's cost breakdown logged.
+- A task lifecycle that tells delivery from execution, classifies every failure, re-places work
+  within a bounded budget, and fences results to the attempt that produced them.
+- Android and Linux agents validated end to end over MQTT/TLS on physical devices, including an
+  Android 5.1 tablet.
+
+Not yet: task types other than Monte-Carlo π, a client API for submitting work, workflows,
+persistence across a Core restart, and the ESP32 agent. See the [roadmap](/project/roadmap/).
+
+## Where to go next
+
+<CardGrid>
+	<LinkCard title="Quickstart" description="Core and a Linux agent on one machine in about five minutes." href="/start/quickstart/" />
+	<LinkCard title="Full MQTT/TLS lab" description="Broker, certificates and real devices on your network." href="/start/lab-setup/" />
+</CardGrid>

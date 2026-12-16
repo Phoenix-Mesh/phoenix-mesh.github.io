@@ -1,0 +1,153 @@
+---
+title: Connect a Linux machine
+description: Run the Phoenix Linux agent over MQTT/TLS, by hand or as a systemd service.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+The Linux agent is a single jar that runs on **Java 11 or later**. It speaks MQTT/TLS
+(recommended) and the original HTTP push transport.
+
+**You need:** a [broker that is set up](/guides/broker/), [Core running with MQTT](/guides/run-core/#with-mqtttls),
+and a machine that can reach the control node on port 8883.
+
+<Steps>
+
+1. **Get the jar.** Download `phoenix-linux-agent-v0.3.0.jar` from the
+   [latest release](https://github.com/Phoenix-Mesh/phoenix-linux-agent/releases/latest), or build it
+   (JDK 17 or later):
+
+    ```bash
+    git clone https://github.com/Phoenix-Mesh/phoenix-linux-agent.git
+    cd phoenix-linux-agent
+    ./gradlew build             # the jar is build/libs/phoenix-linux-agent-v0.3.0.jar
+    ```
+
+2. **Print this machine's device id.** It's created on first use and kept in
+   `~/.phoenix_linux_device_id`.
+
+    ```bash
+    java -jar phoenix-linux-agent-v0.3.0.jar --print-device-id
+    ```
+
+    A machine that already ran the HTTP agent keeps its id, so Core keeps its node identity too.
+
+3. **Create the machine's broker account** on the control node, from `deploy/mosquitto`, with that
+   exact id as the user name:
+
+    ```bash
+    sudo ./add-device.sh /etc/mosquitto/phoenix/passwd linux-6c0f…
+    sudo systemctl reload mosquitto
+    ```
+
+4. **Put the CA and the secrets on the machine**, readable only by you:
+
+    ```bash
+    install -d -m 0700 ~/.phoenix
+    install -m 0644 ca.pem ~/.phoenix/ca.pem
+    ```
+
+    <Tabs syncKey="shell">
+    <TabItem label="bash">
+    ```bash
+    read -rsp 'Broker password: ' pw; echo
+    printf '%s\n' "$pw" > ~/.phoenix/broker-password; unset pw
+    read -rsp 'Enrollment token: ' tok; echo
+    printf '%s\n' "$tok" > ~/.phoenix/enrollment-token; unset tok
+    chmod 600 ~/.phoenix/broker-password ~/.phoenix/enrollment-token
+    ```
+    </TabItem>
+    <TabItem label="Fish">
+    ```fish
+    read -s -P 'Broker password: ' pw
+    printf '%s\n' $pw > ~/.phoenix/broker-password; set -e pw
+    read -s -P 'Enrollment token: ' tok
+    printf '%s\n' $tok > ~/.phoenix/enrollment-token; set -e tok
+    chmod 600 ~/.phoenix/broker-password ~/.phoenix/enrollment-token
+    ```
+    </TabItem>
+    </Tabs>
+
+    On the control node itself, `~/.phoenix/enrollment-token` already exists: skip the token.
+
+5. **Start the agent.**
+
+    ```bash
+    java -jar phoenix-linux-agent-v0.3.0.jar \
+        --broker 192.168.1.20 \
+        --ca ~/.phoenix/ca.pem \
+        --password-file ~/.phoenix/broker-password \
+        --enrollment-token-file ~/.phoenix/enrollment-token
+    ```
+
+    `--broker` takes a host or address in the broker certificate. The port defaults to 8883. The agent
+    prints `Connected to the broker.`, then `Registered with Phoenix Core: node …`, and a heartbeat
+    line every 5 seconds. It can start before Core: it re-sends its registration every 10 s until
+    Core answers.
+
+6. **Check from Core.** The machine appears in **NODES** under its host name. Press <kbd>D</kbd>.
+
+</Steps>
+
+<kbd>Ctrl</kbd>+<kbd>C</kbd> stops the agent cleanly. If it gives up, it exits with code `1`
+(refused credentials, an untrusted broker certificate, or registration refused by Core). Bad
+options exit with code `2`. All options are in the [Linux agent reference](/reference/linux-agent/).
+
+## Run it as a service
+
+The repository ships a systemd unit,
+[`deploy/systemd/phoenix-linux-agent.service`](https://github.com/Phoenix-Mesh/phoenix-linux-agent/blob/main/deploy/systemd/phoenix-linux-agent.service).
+It runs the agent as a dedicated `phoenix` user, with the secrets in `/etc/phoenix-linux-agent/` and
+the device id in `/var/lib/phoenix-linux-agent/device-id`. As root:
+
+```bash
+useradd --system --home-dir /var/lib/phoenix-linux-agent --shell /usr/sbin/nologin phoenix
+install -d -m 0755 /opt/phoenix-linux-agent
+install -m 0644 phoenix-linux-agent-v0.3.0.jar /opt/phoenix-linux-agent/phoenix-linux-agent.jar
+install -d -m 0750 -g phoenix /etc/phoenix-linux-agent
+install -m 0644 ca.pem /etc/phoenix-linux-agent/ca.pem
+install -m 0640 -g phoenix broker-password /etc/phoenix-linux-agent/broker-password
+install -m 0640 -g phoenix enrollment-token /etc/phoenix-linux-agent/enrollment-token
+cp phoenix-linux-agent.service /etc/systemd/system/
+```
+
+The service has its **own device id**, so it needs its own broker account. Print the id as the
+service user:
+
+```bash
+sudo -u phoenix java -jar /opt/phoenix-linux-agent/phoenix-linux-agent.jar \
+    --print-device-id --device-id-file /var/lib/phoenix-linux-agent/device-id
+```
+
+Set `--broker` in the unit's `ExecStart` to your broker's address, then:
+
+```bash
+systemctl daemon-reload
+systemctl enable --now phoenix-linux-agent
+journalctl -u phoenix-linux-agent -f
+```
+
+After a failure the unit restarts the agent every 30 s.
+
+## When the control node's address changes
+
+Only `--broker` changes (in the unit's `ExecStart` for the service, followed by
+`systemctl daemon-reload` and a restart). Make sure the broker certificate covers the new address
+first: [My IP address changed](/guides/ip-change/).
+
+## HTTP push (v0.2)
+
+```bash
+java -jar phoenix-linux-agent-v0.3.0.jar http://192.168.1.20:8080 9090
+```
+
+The arguments are Core's HTTP address and the port Core pushes tasks to. Core must be able to reach
+the machine on that port. Start Core first: this agent registers once at startup, and must be
+restarted after Core restarts. The callback endpoint is plain HTTP without authentication.
+
+## The Python reference agent
+
+Core's [`agents/python`](https://github.com/Phoenix-Mesh/phoenix/tree/main/agents/python) holds a
+compact Python agent (Python 3.9+, `paho-mqtt` 2) that implements every rule of the protocol. Use it
+as a second Linux node or as a reference when writing a new agent. The Java agent is the released
+and validated one.

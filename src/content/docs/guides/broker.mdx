@@ -1,0 +1,208 @@
+---
+title: Set up the Mosquitto broker
+description: Install Mosquitto on the control node, create the certificates, Core's account and the enrollment token.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+The broker runs on the control node next to Core. It has two listeners: `127.0.0.1:1883` for Core,
+and TLS on port `8883` for devices. Everything it needs comes from Core's
+[`deploy/mosquitto`](https://github.com/Phoenix-Mesh/phoenix/tree/main/deploy/mosquitto)
+folder:
+
+| File | Purpose |
+| --- | --- |
+| `mosquitto.conf` | The two listeners, plus an optional TLS-PSK listener for ESP32 |
+| `acl` | Core may use every Phoenix topic, each device only its own |
+| `gen-certs.sh` | Creates the private CA, the broker certificate and a Core client certificate |
+| `renew-server-cert.sh` | Issues a new broker certificate for new addresses, from the same CA |
+| `add-device.sh` | Creates one broker account, for Core or for one device |
+
+All commands below run from the `deploy/mosquitto` folder of a Core clone.
+
+<Steps>
+
+1. **Install Mosquitto.**
+
+    <Tabs syncKey="distro">
+    <TabItem label="Arch">
+    ```bash
+    sudo pacman -S mosquitto
+    ```
+    </TabItem>
+    <TabItem label="Ubuntu / Debian">
+    ```bash
+    sudo apt install mosquitto mosquitto-clients
+    ```
+    </TabItem>
+    </Tabs>
+
+2. **Let Mosquitto load the Phoenix configuration.** Phoenix's settings go in their own file under
+   `/etc/mosquitto/conf.d/`, so the distribution's main file stays as it is.
+
+    <Tabs syncKey="distro">
+    <TabItem label="Arch">
+    Arch's main configuration does not read `conf.d`. Add the include once:
+
+    ```bash
+    sudo mkdir -p /etc/mosquitto/conf.d
+    grep -qx 'include_dir /etc/mosquitto/conf.d' /etc/mosquitto/mosquitto.conf \
+      || echo 'include_dir /etc/mosquitto/conf.d' | sudo tee -a /etc/mosquitto/mosquitto.conf
+    ```
+    </TabItem>
+    <TabItem label="Ubuntu / Debian">
+    The packaged `/etc/mosquitto/mosquitto.conf` already ends with
+    `include_dir /etc/mosquitto/conf.d`. Nothing to do.
+    </TabItem>
+    </Tabs>
+
+3. **Create the certificates.** List **every** address and host name devices will use for the
+   broker: your Wi-Fi address, a hotspot address, a host name. Devices check the address they
+   connect to against this list.
+
+    ```bash
+    sudo mkdir -p /etc/mosquitto/phoenix
+    sudo ./gen-certs.sh /etc/mosquitto/phoenix/certs 192.168.1.20 10.42.0.1
+    ```
+
+    This creates a private CA (`ca.pem`, `ca.key`), the broker's certificate and key, and a client
+    certificate for Core. Devices get **only `ca.pem`**. The script refuses to overwrite existing
+    certificates. When an address changes later, use
+    [`renew-server-cert.sh`](/guides/ip-change/) instead.
+
+4. **Create Core's broker account** and store its password where only you can read it.
+
+    ```bash
+    sudo ./add-device.sh /etc/mosquitto/phoenix/passwd phoenix-core
+    ```
+
+    It prints `phoenix-core <password>` once. Save the password:
+
+    <Tabs syncKey="shell">
+    <TabItem label="bash">
+    ```bash
+    mkdir -p ~/.phoenix && chmod 700 ~/.phoenix
+    read -rsp 'Core broker password: ' core_password; echo
+    printf '%s' "$core_password" > ~/.phoenix/core-broker-password
+    unset core_password
+    chmod 600 ~/.phoenix/core-broker-password
+    ```
+    </TabItem>
+    <TabItem label="Fish">
+    ```fish
+    mkdir -p ~/.phoenix; and chmod 700 ~/.phoenix
+    read -s -P 'Core broker password: ' core_password
+    printf '%s' $core_password > ~/.phoenix/core-broker-password
+    set -e core_password
+    chmod 600 ~/.phoenix/core-broker-password
+    ```
+    </TabItem>
+    </Tabs>
+
+    Typing the password into a prompt keeps it out of your shell history.
+
+5. **Create the enrollment token.** Devices must present it to register with Core. It is separate
+   from every broker password.
+
+    ```bash
+    openssl rand -hex 24 > ~/.phoenix/enrollment-token
+    chmod 600 ~/.phoenix/enrollment-token
+    ```
+
+6. **Install the configuration and set permissions.**
+
+    ```bash
+    sudo cp mosquitto.conf /etc/mosquitto/conf.d/phoenix.conf
+    sudo cp acl /etc/mosquitto/phoenix/acl
+    sudo chown -R mosquitto:mosquitto /etc/mosquitto/phoenix
+    sudo chmod 0700 /etc/mosquitto/phoenix/certs
+    sudo chmod 0600 /etc/mosquitto/phoenix/passwd /etc/mosquitto/phoenix/acl \
+                    /etc/mosquitto/phoenix/certs/*.key
+    ```
+
+7. **Check the configuration, then start the broker.**
+
+    ```bash
+    sudo mosquitto -c /etc/mosquitto/mosquitto.conf --test-config
+    sudo systemctl enable --now mosquitto
+    sudo systemctl restart mosquitto
+    ```
+
+    `--test-config` exists in Mosquitto 2.1. Older versions don't have it: start the service and
+    read `journalctl -u mosquitto` instead.
+
+8. **Check that it listens where it should.**
+
+    ```bash
+    sudo ss -ltnp | grep -E ':(1883|8883)\b'
+    ```
+
+    Expect `127.0.0.1:1883` (Core only) and `0.0.0.0:8883` and/or `[::]:8883` (devices).
+
+9. **Check Core's account** without starting Core:
+
+    <Tabs syncKey="shell">
+    <TabItem label="bash">
+    ```bash
+    mosquitto_pub -h 127.0.0.1 -p 1883 -u phoenix-core \
+      -P "$(cat ~/.phoenix/core-broker-password)" \
+      -t phoenix/v1/core/status -m '{"check":"local-auth-test"}'
+    ```
+    </TabItem>
+    <TabItem label="Fish">
+    ```fish
+    mosquitto_pub -h 127.0.0.1 -p 1883 -u phoenix-core \
+      -P (cat ~/.phoenix/core-broker-password) \
+      -t phoenix/v1/core/status -m '{"check":"local-auth-test"}'
+    ```
+    </TabItem>
+    </Tabs>
+
+    No output means the login and the write permission both work.
+
+</Steps>
+
+Now [start Core with MQTT](/guides/run-core/#with-mqtttls) and connect devices.
+
+## Useful commands
+
+```bash
+systemctl status mosquitto --no-pager          # is it running?
+sudo journalctl -u mosquitto -f                # follow the broker log
+sudo systemctl reload mosquitto                # re-read accounts after add-device.sh
+sudo systemctl restart mosquitto               # needed after changing certificates
+sudo cut -d: -f1 /etc/mosquitto/phoenix/passwd # list accounts (user names only)
+sudo ./renew-server-cert.sh /etc/mosquitto/phoenix/certs   # which addresses the certificate covers
+```
+
+Watch all Phoenix traffic with Core's credentials:
+
+```bash
+mosquitto_sub -h 127.0.0.1 -u phoenix-core -P "$(cat ~/.phoenix/core-broker-password)" \
+  -i phoenix-wiretap -t 'phoenix/#' -v
+```
+
+The output includes session tokens, so don't paste it anywhere public.
+
+## Hardening
+
+- **Move `ca.key` off the broker** once setup is stable. The broker never needs it, and whoever holds
+  it can issue certificates your devices will trust. Keep it root-only or offline, and point
+  `PHOENIX_CA_KEY` at it when you renew the broker certificate. Don't delete it: without it you
+  can't renew, and need a new CA, which every device then needs again.
+- Keep Core's listener on `127.0.0.1:1883`.
+- Review the host firewall before you use this on an untrusted network.
+
+## Mosquitto warnings you may see
+
+Mosquitto 2.1 logs several warnings at startup that do **not** stop it:
+
+- `File /etc/mosquitto/phoenix/passwd owner is not mosquitto` or `group is not root`. Mosquitto
+  warns that future versions will refuse such files. Check that the file isn't world-readable
+  (`ls -l`). Change ownership deliberately, not in a loop: the broker log is the reference.
+- `ACL pattern 'phoenix/v1/core/status' does not contain '%c' or '%u'`. Expected: every device may
+  read Core's status topic.
+- A deprecation notice for `per_listener_settings`. Harmless for now.
+
+For the ESP32 TLS-PSK listener, see the
+[broker README](https://github.com/Phoenix-Mesh/phoenix/blob/main/deploy/mosquitto/README.md#esp32-with-tls-psk).

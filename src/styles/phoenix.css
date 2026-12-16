@@ -1,0 +1,22 @@
+/* Phoenix accent: the ember of the organisation logo. */
+:root {
+	--sl-color-accent-low: #3b1608;
+	--sl-color-accent: #e0531f;
+	--sl-color-accent-high: #ffd2bd;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #ffe2d6;
+	--sl-color-accent: #c2410c;
+	--sl-color-accent-high: #5c1d06;
+}
+
+/* Tables carry most reference material: keep them readable. */
+.sl-markdown-content table {
+	display: table;
+	width: 100%;
+}
+
+.sl-markdown-content table code {
+	white-space: nowrap;
+}

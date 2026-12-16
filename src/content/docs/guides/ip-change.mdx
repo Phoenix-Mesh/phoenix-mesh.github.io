@@ -1,0 +1,154 @@
+---
+title: My IP address changed
+description: Devices can't connect after the control node joined another network. Re-issue the broker certificate in one command; nothing changes on the devices but the address.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Devices check that the address they connect to is listed in the broker's certificate. When the
+control node joins another Wi-Fi network or gets a new DHCP lease, the old address is gone. Devices
+then fail with *the broker certificate does not match the host name*, or can't reach the broker at
+all.
+
+**What stays the same:** the CA (`ca.pem` on every device), device ids, broker passwords and the
+enrollment token. **What changes:** the broker certificate, Core's advertised address and the broker
+address on each device.
+
+:::tip[Register every network once]
+A certificate can list several addresses. Include each network you use (home Wi-Fi, the lab
+network, your phone's hotspot) and moving between them needs no certificate change. Only the
+address you type on the devices changes.
+:::
+
+<Steps>
+
+1. **Find the new address.**
+
+    ```bash
+    ip -4 -br addr
+    ```
+
+    ```text
+    lo          UNKNOWN  127.0.0.1/8
+    wlp0s20f3   UP       10.243.23.63/24     ← Wi-Fi: use this
+    ztrf24rkep  UNKNOWN  192.168.194.90/24   ← VPN overlay: no
+    docker0     DOWN     172.17.0.1/16       ← Docker: no
+    ```
+
+2. **See what the certificate covers now.** From Core's `deploy/mosquitto` folder:
+
+    ```bash
+    sudo ./renew-server-cert.sh /etc/mosquitto/phoenix/certs
+    ```
+
+    ```text
+    /etc/mosquitto/phoenix/certs/server.pem covers:
+      IPAddress:10.32.103.63
+    valid until: Mar 20 11:46:11 2029 GMT
+    ```
+
+    If the new address is already listed, skip to step 5.
+
+3. **Issue a new certificate** for every address you still want. The list replaces the old one,
+   so include the old addresses you keep using:
+
+    ```bash
+    sudo ./renew-server-cert.sh /etc/mosquitto/phoenix/certs 10.243.23.63 10.32.103.63
+    ```
+
+    The script keeps the CA and the broker key, checks the new certificate before it replaces
+    anything, and keeps the old one as `server.pem.<timestamp>.bak`. If you moved `ca.key`
+    elsewhere, prefix the command with `PHOENIX_CA_KEY=/path/to/ca.key`.
+
+4. **Restart the broker** (a reload isn't enough for certificates):
+
+    ```bash
+    sudo systemctl restart mosquitto
+    systemctl is-active mosquitto
+    ```
+
+5. **Check what the broker presents** on the new address:
+
+    ```bash
+    openssl s_client -connect 10.243.23.63:8883 </dev/null 2>/dev/null \
+      | openssl x509 -noout -subject -ext subjectAltName
+    ```
+
+    The new address must appear under *Subject Alternative Name*. No output means nothing answers
+    on that address: is the broker running, and is this the right address?
+
+6. **Start Core with the new address.** Stop Core (<kbd>Q</kbd>) and start it again with
+   `-Dphoenix.advertiseAddress=10.243.23.63`. With the
+   [start script](/guides/run-core/#save-the-command), the address is detected for you.
+
+7. **Point each device at the new address.**
+    - **Android:** change only the **Broker** field to `ssl://10.243.23.63:8883`, then tap
+      **Connect to Phoenix**.
+    - **Linux:** start the agent with `--broker 10.243.23.63`. For the systemd service, edit
+      `ExecStart` in the unit, then run `sudo systemctl daemon-reload` and
+      `sudo systemctl restart phoenix-linux-agent`.
+
+8. **Confirm.** The devices appear in **NODES** again. Press <kbd>D</kbd> and check that a task
+   completes.
+
+</Steps>
+
+## Don't run `gen-certs.sh` again
+
+`gen-certs.sh` creates a **new CA**. Every device would then reject the broker until it gets the
+new `ca.pem`. The script refuses to overwrite existing certificates for that reason.
+`renew-server-cert.sh` is the tool for address changes.
+
+## Without the script
+
+Core checkouts from before December 2026 don't have `renew-server-cert.sh`; `git pull` gets it.
+Or do the same by hand. Each command must use the **same** new address:
+
+<details>
+<summary>Manual openssl steps</summary>
+
+<Tabs syncKey="shell">
+<TabItem label="bash">
+```bash
+NEW_IP=10.243.23.63
+CERTS=/etc/mosquitto/phoenix/certs
+
+sudo cp "$CERTS/server.pem" "$CERTS/server.pem.bak"
+sudo openssl req -new -key "$CERTS/server.key" -out /tmp/phoenix-server.csr -subj "/CN=$NEW_IP"
+printf '%s\n' "subjectAltName=IP:$NEW_IP" 'extendedKeyUsage=serverAuth' \
+  'keyUsage=critical,digitalSignature' > /tmp/phoenix-server.ext
+sudo openssl x509 -req -in /tmp/phoenix-server.csr -CA "$CERTS/ca.pem" -CAkey "$CERTS/ca.key" \
+  -CAcreateserial -out "$CERTS/server.pem" -days 825 -sha256 -extfile /tmp/phoenix-server.ext
+sudo openssl verify -CAfile "$CERTS/ca.pem" "$CERTS/server.pem"
+sudo systemctl restart mosquitto
+```
+</TabItem>
+<TabItem label="Fish">
+```fish
+set NEW_IP 10.243.23.63
+set CERTS /etc/mosquitto/phoenix/certs
+
+sudo cp $CERTS/server.pem $CERTS/server.pem.bak
+sudo openssl req -new -key $CERTS/server.key -out /tmp/phoenix-server.csr -subj "/CN=$NEW_IP"
+printf '%s\n' "subjectAltName=IP:$NEW_IP" 'extendedKeyUsage=serverAuth' \
+  'keyUsage=critical,digitalSignature' > /tmp/phoenix-server.ext
+sudo openssl x509 -req -in /tmp/phoenix-server.csr -CA $CERTS/ca.pem -CAkey $CERTS/ca.key \
+  -CAcreateserial -out $CERTS/server.pem -days 825 -sha256 -extfile /tmp/phoenix-server.ext
+sudo openssl verify -CAfile $CERTS/ca.pem $CERTS/server.pem
+sudo systemctl restart mosquitto
+```
+</TabItem>
+</Tabs>
+
+For several addresses, write `subjectAltName=IP:a,IP:b,DNS:name`. The script also caps the
+lifetime at the CA's expiry and checks every address. The manual steps don't.
+
+</details>
+
+## Still not connecting?
+
+- *Broker not reachable* on the device: a network problem, not a certificate one. Can the device
+  reach the control node at all? Some networks isolate Wi-Fi clients from each other.
+- *The broker certificate is not trusted*: the device has a different `ca.pem`, perhaps from an
+  earlier `gen-certs.sh` run. Give it the current one.
+- Everything else: [Debug in layers](/troubleshooting/layers/).

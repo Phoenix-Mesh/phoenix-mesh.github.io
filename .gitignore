@@ -1,0 +1,21 @@
+# Build output and dependencies
+dist/
+.astro/
+node_modules/
+
+# Source repositories fetched by scripts/sync-reference.mjs, and the pages it generates
+.sources/
+src/content/docs/reference/mqtt-protocol.md
+src/content/docs/reference/http-push-protocol.md
+src/content/docs/project/changelog/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local environment and secrets
+.env
+.env.*
+*.log

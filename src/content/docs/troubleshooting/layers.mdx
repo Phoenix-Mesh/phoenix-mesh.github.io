@@ -1,0 +1,99 @@
+---
+title: Debug in layers
+description: Find which layer is failing (network, TLS, broker login, ACL, enrollment or the task itself) before you change anything.
+---
+
+A device that "won't connect" fails in exactly one layer. Each layer has its own test, and fixing
+the wrong layer, for example resetting a password for a certificate problem, only adds a second
+fault. **Test the layers in order and change one thing at a time.**
+
+## 1. Network: can the device reach the broker?
+
+On the control node, is the broker listening on the network?
+
+```bash
+sudo ss -ltnp | grep -E ':(1883|8883)\b'
+```
+
+`127.0.0.1:1883` alone isn't enough: devices need `0.0.0.0:8883` or `[::]:8883`.
+
+From another Linux machine on the same network:
+
+```bash
+nc -vz 192.168.1.20 8883
+```
+
+**Symptoms:** *Broker not reachable (…); retrying...* on the device.
+**Usual causes:** a wrong address (it changed, or it's the VPN interface's address); the device is
+on another network; client isolation on campus or guest Wi-Fi; a firewall on the control node; the
+broker isn't running.
+
+## 2. TLS: does the device trust the broker at this address?
+
+```bash
+openssl s_client -connect 192.168.1.20:8883 -CAfile ~/.phoenix/ca.pem </dev/null 2>/dev/null \
+  | grep -E 'Verify return code|subject='
+openssl s_client -connect 192.168.1.20:8883 </dev/null 2>/dev/null \
+  | openssl x509 -noout -ext subjectAltName
+```
+
+Expect `Verify return code: 0 (ok)` and the address you use under *Subject Alternative Name*.
+
+**Symptoms:** *the broker certificate is not trusted*, or *the broker certificate does not match the
+host name*.
+**Fixes:** give the device the current `ca.pem`;
+[renew the broker certificate](/guides/ip-change/) for the address; use `ssl://`, not `tcp://`.
+Never turn certificate checks off to make it work.
+
+## 3. Broker login: is this a known device?
+
+```bash
+sudo cut -d: -f1 /etc/mosquitto/phoenix/passwd     # does the account exist?
+sudo journalctl -u mosquitto -f                     # watch while the device connects
+```
+
+**Symptoms:** *the broker refused this device's user name or password* on the device;
+`not authorised` in the Mosquitto log.
+**Fixes:** the user name must be **exactly** the device id shown by the agent. Create the account if
+it's missing, then `sudo systemctl reload mosquitto`. Reset the password only if the account exists
+but the password is wrong.
+
+## 4. ACL: does the device stay on its own topics?
+
+Agents built from these repositories always do. This layer fails when the broker user name differs
+from the device id the agent publishes under: the agent connects, but its messages never reach
+Core. Same fix as layer 3: the account must be named after the device id.
+
+## 5. Enrollment: does Core accept the device?
+
+**Symptoms:** the device connects to the broker, but registration fails with *Phoenix Core refused
+the registration: enrollment_rejected*. Core logs `[MQTT] Rejected registration from <id> refused:
+enrollment_rejected`.
+**Fixes:** the device must send the exact content of `~/.phoenix/enrollment-token`, and Core must
+have been **restarted** after the token changed. Check that `phoenix.mqtt.enrollmentTokenFile`
+points at the file you think. Don't touch broker passwords: the broker already accepted the device.
+
+If the device keeps saying *No answer from Phoenix Core yet*, the broker is fine but Core isn't
+connected to it. Look for `MQTT ●` in Core's header.
+
+## 6. Task: is work delivered, executed and returned?
+
+A registered node that never completes work: follow one task in Core's event log through
+`ACCEPTED` → `DELIVERED` → `STARTED` → `COMPLETED`, and see where it stops:
+
+| Stops at | Meaning |
+| --- | --- |
+| `ACCEPTED` | Never delivered. Is the node still `ONLINE`? Delivery times out after 60 s by default. |
+| `DELIVERED` | The node received the task but didn't start it. Check the agent's log. |
+| `STARTED` | The node is executing. Execution times out 12 s after delivery by default. |
+| `FAILED` | The reason is logged. See [Task lifecycle](/concepts/task-lifecycle/#how-an-attempt-ends). |
+
+To see every message to and from one device:
+
+```bash
+DEV=android-ad81eef1-…
+mosquitto_sub -h 127.0.0.1 -u phoenix-core -P "$(cat ~/.phoenix/core-broker-password)" \
+  -i phoenix-wiretap -t "phoenix/v1/nodes/$DEV/#" -v
+```
+
+The output contains session tokens. Don't share it.

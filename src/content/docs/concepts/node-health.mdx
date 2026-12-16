@@ -1,0 +1,64 @@
+---
+title: Node health
+description: How heartbeats decide whether a node is ONLINE, DEGRADED or OFFLINE, and what each state does to work in flight.
+---
+
+Node health is decided from **heartbeats only**, never from the state of a connection. A TCP
+connection can look alive while the device is frozen, and a device can be fine while its connection
+is being re-established.
+
+```text
+            heartbeat every 5 s
+           ┌──────────────┐
+           ▼              │
+        ONLINE ───────────┘
+           │  20 s without a heartbeat
+           ▼
+       DEGRADED ──── heartbeat resumes ───► ONLINE
+           │  60 s without a heartbeat
+           ▼
+        OFFLINE ──── registers again (same node id) ───► ONLINE
+```
+
+| State | Meaning | Effect on work |
+| --- | --- | --- |
+| `ONLINE` | heartbeats arrive | eligible for placement |
+| `DEGRADED` | **suspicion**: 20 s without a heartbeat | not used for new work; nothing in flight is touched, because a slow node may still be working |
+| `OFFLINE` | **decision**: 60 s without a heartbeat | every unfinished attempt on the node is abandoned and re-placed at once |
+
+`NodeHealthMonitor` checks every 5 seconds. Task timeouts only affect health when the failure
+implicates the node (see the [failure table](/concepts/task-lifecycle/#how-an-attempt-ends)).
+`NODE_OFFLINE` comes from health and is never fed back into it.
+
+## What a heartbeat carries
+
+```json
+{
+  "cpuUsagePercent": -1.0,
+  "availableRamMb": 1878,
+  "activeTasks": 0,
+  "queueLength": 0,
+  "networkLatencyMs": 40.0,
+  "energyCostEstimate": 3.0
+}
+```
+
+These values feed the [placement cost](/concepts/placement/). `cpuUsagePercent` is `-1` when the
+platform can't provide a trustworthy value (Android).
+
+## Identity
+
+- The **device id** belongs to the agent, for example `android-7fbacc0c-…` or `linux-6c0f…`. It is
+  generated once and kept across restarts.
+- The **node id** is assigned by Core when the device registers. Core stays authoritative over the
+  registry.
+
+A device that re-registers, after a reconnect or a move from HTTP to MQTT, gets its node back.
+After a **Core** restart, node ids are new, because Core keeps its state in memory.
+
+## Presence over MQTT
+
+Over MQTT, Core and the agents also announce presence with retained status messages and last wills:
+if a device's connection dies, the broker publishes `offline` on its behalf. This shows up as an
+event, but the health state still comes from heartbeats. A new `coreInstanceId` on `core/status`
+tells agents that Core restarted, and they register again.

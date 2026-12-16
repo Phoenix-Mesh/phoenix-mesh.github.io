@@ -1,0 +1,61 @@
+---
+title: Daily start-up checklist
+description: Bring the broker, Phoenix Core and the devices up again, in order, with a check at each step.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Use this when you sit down to work with a lab that was already set up. Each step checks one layer,
+so when something fails you know where.
+
+<Steps>
+
+1. **Check the control node's address.**
+
+    ```bash
+    ip -4 -br addr
+    ```
+
+    If it differs from yesterday's, follow [My IP address changed](/guides/ip-change/) first.
+
+2. **Check the broker.**
+
+    ```bash
+    systemctl status mosquitto --no-pager
+    sudo ss -ltnp | grep -E ':(1883|8883)\b'
+    ```
+
+    Expect `active (running)`, `127.0.0.1:1883` and `*:8883`.
+
+3. **Check that the secret files exist,** without printing them:
+
+    <Tabs syncKey="shell">
+    <TabItem label="bash">
+    ```bash
+    test -s ~/.phoenix/core-broker-password && echo "Core password file: ok"
+    test -s ~/.phoenix/enrollment-token && echo "Enrollment token file: ok"
+    ```
+    </TabItem>
+    <TabItem label="Fish">
+    ```fish
+    test -s ~/.phoenix/core-broker-password; and echo "Core password file: ok"
+    test -s ~/.phoenix/enrollment-token; and echo "Enrollment token file: ok"
+    ```
+    </TabItem>
+    </Tabs>
+
+4. **Start Core** with the [MQTT command](/guides/run-core/#with-mqtttls) or your
+   [start script](/guides/run-core/#save-the-command). The header shows `MQTT ●` and your address.
+
+5. **Connect the devices.** Android: open the app, check the **Broker** address and tap
+   **Connect to Phoenix** until it says **READY FOR TASKS**. Linux: start the agent, or check
+   `systemctl status phoenix-linux-agent`.
+
+6. **Check NODES.** Every device is listed, with a heartbeat bar that keeps resetting.
+
+7. **Dispatch a task** with <kbd>D</kbd> and wait for `SUCCESS` with a number close to 3.14.
+
+</Steps>
+
+If a step fails, find the layer it belongs to before changing anything:
+[Debug in layers](/troubleshooting/layers/).

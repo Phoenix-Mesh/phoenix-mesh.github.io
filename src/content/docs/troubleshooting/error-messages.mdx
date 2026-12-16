@@ -1,0 +1,74 @@
+---
+title: Error messages
+description: The exact messages printed by the agents, Phoenix Core and Mosquitto, what they mean and what to do.
+---
+
+Search this page for the words you see (<kbd>Ctrl</kbd>+<kbd>F</kbd>, or the site search). The
+layer named in each row is explained in [Debug in layers](/troubleshooting/layers/).
+
+## Android and Linux agents
+
+Both agents print the same messages: the Android app in its events list, the Linux agent on its
+console or in `journalctl`.
+
+| Message | Layer | What to do |
+| --- | --- | --- |
+| *Broker not reachable (…); retrying...* | Network | Wrong address or port, the broker isn't running, a firewall, or Wi-Fi client isolation. The agent keeps retrying. |
+| *TLS failed: the broker certificate is not trusted (check the CA file)* | TLS | The device's `ca.pem` isn't the CA that signed the broker certificate. Give it the current `ca.pem`. |
+| *the broker certificate does not match the host name in ssl://…* | TLS | The address you typed isn't in the certificate. [Renew it](/guides/ip-change/) with that address, or use one it lists. |
+| *the broker refused this device's user name or password* | Broker login | No account for this device id, or a wrong password. [Check the account](/troubleshooting/layers/#3-broker-login-is-this-a-known-device). |
+| *Phoenix Core refused the registration: enrollment_rejected* | Enrollment | Wrong or missing enrollment token, or Core wasn't restarted after the token changed. |
+| *No answer from Phoenix Core yet; sending the registration again.* | Core | The broker is fine, but Core isn't running or isn't connected to it. |
+| *Plain tcp:// is only allowed for a broker on this machine* | Configuration | Use `ssl://` (the default) for a broker on another machine. |
+| *Broker connection lost: …* | Network | The connection dropped. The agent reconnects by itself, and Core decides the node's health from heartbeats. |
+
+The Linux agent stops with exit code `1` after the four configuration errors (untrusted
+certificate, wrong host name, refused login, `enrollment_rejected`), because retrying can't fix
+them. The systemd unit tries again every 30 s.
+
+### Android only
+
+| Message | What to do |
+| --- | --- |
+| *CHECK MQTT SETTINGS* | A field is missing or invalid. The text below it says which. |
+| *Not a usable CA certificate* / *CA CERTIFICATE REJECTED* | The chosen file isn't a PEM CA certificate. Pick `ca.pem`, not `server.pem` or a key. |
+| *No CA chosen: the platform CA store is trusted.* | No `ca.pem` selected yet, so the broker's private CA won't be trusted. Choose `ca.pem`. |
+| *Stored CA certificate is unusable* | Choose `ca.pem` again. |
+| *Enter a Phoenix Core address first.* | HTTP mode needs Core's URL, e.g. `http://192.168.1.20:8080`. |
+
+## Phoenix Core
+
+| Message | Meaning and fix |
+| --- | --- |
+| `[MQTT] Broker tcp://127.0.0.1:1883 not reachable (… (code 5) …); retrying` | *Not authorized*: wrong Core password or user name. [Rotate Core's password](/guides/credentials/#cores-broker-password), and test it with `mosquitto_pub` first. |
+| `[MQTT] Broker … not reachable (Unable to connect to server …)` | Mosquitto isn't running, or the loopback listener is missing. `systemctl status mosquitto`. |
+| `[MQTT] WARNING no enrollment token configured` | Any client with broker credentials can register. Set `phoenix.mqtt.enrollmentTokenFile`. |
+| `the MQTT enrollment token must be at least 16 characters` | Core refuses to start. Create a new token with `openssl rand -hex 24`. |
+| `[MQTT] Rejected registration from <id> refused: enrollment_rejected` | The device sent a wrong token. See the agent row above. |
+| `[MQTT] Rejected registration from <id> refused: device_id_mismatch` | The device id in the message differs from the topic's. The agent and its broker account disagree about the device id. |
+| `[MQTT] Rejected registration … unsupported_protocol_version` | The agent speaks a protocol version this Core doesn't. Update one of them. |
+| `TLS for the MQTT broker could not be set up: …` | A `phoenix.mqtt.tls.*` file is missing or unreadable. |
+| `WARNING … LEGACY agent` / `accepted UNFENCED result` | An old HTTP agent without attempt ids. Update the agent. See [fencing](/concepts/task-lifecycle/#attempt-fencing). |
+| Invalid value for a `phoenix.*` property | Core stops at startup and names the property. Fix it and start again. |
+
+## Mosquitto
+
+Read with `sudo journalctl -u mosquitto -f`.
+
+| Log line | Meaning |
+| --- | --- |
+| `Client <id> disconnected, not authorised.` | Wrong password or unknown user name: [layer 3](/troubleshooting/layers/#3-broker-login-is-this-a-known-device). |
+| `OpenSSL Error … certificate unknown` / `tlsv1 alert unknown ca` | The device doesn't trust the broker certificate: [layer 2](/troubleshooting/layers/#2-tls-does-the-device-trust-the-broker-at-this-address). |
+| `Error: Unable to load server key file` / `Unable to load CA certificates` | A path in `phoenix.conf` is wrong, or the `mosquitto` user can't read the file. |
+| `Error: Address already in use` | Another broker or process uses 1883 or 8883: `sudo ss -ltnp`. |
+| `Warning: File … owner is not mosquitto` / `group is not root` | A warning, not an error. See [broker warnings](/guides/broker/#mosquitto-warnings-you-may-see). |
+| `Warning: ACL pattern '…core/status' does not contain '%c' or '%u'` | Expected and harmless. |
+
+## Java and the command line
+
+| Message | Fix |
+| --- | --- |
+| `Error: Unable to access jarfile phoenix-linux-agent-v0.3.0.jar` | The jar isn't in the current folder. `cd` to it, or give the full path (in quotes if it contains spaces). |
+| `UnsupportedClassVersionError … class file version 65.0` | Core needs Java 21. Check `java -version` and `JAVA_HOME`. |
+| `Could not find or load main class org.gradle.wrapper.GradleWrapperMain` | `gradle/wrapper/gradle-wrapper.jar` is missing from your copy. Clone the repository again instead of downloading single files. |
+| `/dev/tty: No such device or address` (or the console doesn't draw) | Use the launcher instead of `./gradlew run`. See [Common problems](/troubleshooting/common-problems/#gradlew-run-fails-with-devtty). |

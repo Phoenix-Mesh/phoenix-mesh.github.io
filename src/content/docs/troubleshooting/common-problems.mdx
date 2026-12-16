@@ -1,0 +1,109 @@
+---
+title: Common problems
+description: Problems met while building and running Phoenix, and their fixes.
+---
+
+## The control node's IP address changed
+
+Devices stop connecting after you join another network. See
+[My IP address changed](/guides/ip-change/): one command re-issues the broker certificate, and
+devices only need the new address.
+
+## `./gradlew run` fails with `/dev/tty`
+
+The operator console draws in the terminal and needs a real one. Under Gradle's `run` task it often
+has none: Core fails at startup with a `/dev/tty` error, or the console never appears. Build the
+launcher once and use it:
+
+```bash
+./gradlew installDist
+env JAVA_OPTS="-Dphoenix.advertiseAddress=192.168.1.20" ./build/install/phoenix/bin/phoenix
+```
+
+Pass settings through `JAVA_OPTS` ([Run Phoenix Core](/guides/run-core/#launch)).
+
+## The jar can't be found
+
+`Error: Unable to access jarfile …` means Java looked in the current folder and found nothing.
+
+- Run `ls *.jar` where you are, or give the full path:
+  `java -jar "$HOME/Downloads/Phoenix/phoenix-linux-agent-v0.3.0.jar" …`. Quote paths that contain
+  spaces.
+- A build from source puts the jar in `build/libs/`.
+- Core is not a single jar: start it with its launcher, `bin/phoenix`.
+
+## Wrong Java version
+
+| Program | Needs |
+| --- | --- |
+| Core (build and run) | JDK 21 |
+| Linux agent (run) | Java 11 or later |
+| Linux agent (build) | JDK 17 or later |
+| Android agent (build) | Gradle downloads JDK 25 itself; Android Studio works too |
+
+With several JDKs installed, `java -version` shows the one in use. On Arch, switch with
+`sudo archlinux-java set java-21-openjdk`. On Ubuntu, use `sudo update-alternatives --config java`.
+
+## A device is on the same Wi-Fi but can't reach the broker
+
+- Campus, hotel and guest networks often isolate clients: devices can reach the internet but not
+  each other. A phone hotspot or your own router avoids that. Add the hotspot address to the broker
+  certificate once ([several addresses](/guides/ip-change/)).
+- The control node may have several addresses. Use the Wi-Fi or Ethernet one, not a VPN overlay
+  (`tailscale0`, `zt…`) or Docker bridge.
+- A host firewall may block port 8883. Allow it for your local network.
+- `127.0.0.1` on a device means the device itself.
+
+## ADB doesn't see the device, or shows `unauthorized`
+
+- Turn on USB debugging (**Settings → Developer options**) and accept the computer's key on the
+  device.
+- `adb kill-server && adb devices` after changing cables or ports.
+- With several devices attached, add `-s <serial>` to every `adb` command.
+- Installing and pushing files uses ADB, but the agent itself talks to the broker over the network,
+  never over USB.
+
+## The Android app stops sending heartbeats
+
+The app keeps the screen on while connected so Android doesn't suspend it. If the screen is turned
+off or the app is swiped away, heartbeats stop: the node turns `DEGRADED` after 20 s and `OFFLINE`
+after 60 s, and its work is re-placed. Reconnecting restores the same node.
+
+## Core restarted and the nodes changed
+
+Core keeps its state in memory. After a restart, devices register again and get new node ids, and
+queued tasks are gone. MQTT agents register again by themselves. HTTP push agents must be restarted.
+
+## Changing the token did nothing
+
+Core reads the enrollment token once, at startup. Restart Core after changing the file, then update
+the devices. See [Rotate tokens and passwords](/guides/credentials/#enrollment-token).
+
+## `mosquitto -t` isn't accepted
+
+Mosquitto 2.1 checks a configuration with `--test-config`:
+
+```bash
+sudo mosquitto -c /etc/mosquitto/mosquitto.conf --test-config
+```
+
+## Contributor problems
+
+### The Mosquitto integration tests fail in CI on Ubuntu
+
+Ubuntu's packaged Mosquitto is confined by AppArmor, which stops it from reading the tests'
+temporary configuration files. The CI workflows run it through a wrapper that calls
+`aa-exec -p unconfined`. Locally, the tests are skipped when Mosquitto isn't installed.
+
+### Dependabot updates an Android library that needs minSdk 23
+
+The Android agent stays on minSdk 21 so it runs on legacy devices. Dependabot is told to ignore
+`androidx.appcompat:appcompat` 1.8.0 and later and `com.google.android.material:material` 1.14.0
+and later. A failure with *minSdkVersion 21 cannot be smaller than version 23 declared in library*
+means another library needs the same rule. Close the PR and add an `ignore` entry to
+`.github/dependabot.yml`.
+
+### Re-running a failed check doesn't pick up a workflow fix
+
+A re-run uses the workflow file of the commit that was checked. Push a new commit (for a Dependabot
+PR, comment `@dependabot rebase`) to run the fixed workflow.

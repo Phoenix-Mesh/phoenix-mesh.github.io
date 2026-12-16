@@ -1,0 +1,69 @@
+---
+title: Placement
+description: The weighted-cost model and greedy scheduler that choose a node for every task.
+---
+
+Phoenix places each task with a transparent, greedy heuristic adapted from the weighted-cost model
+of Goudarzi, Wu, Palaniswami and Buyya (IEEE TMC, 2021). It makes two changes to that model: it
+adds a load term and a network-latency term, because contention and connectivity vary more than raw
+speed on legacy devices, and it replaces the paper's memetic batch optimisation with one cheap pass
+per task, so a decision is fast on a modest control node.
+
+## Eligibility first
+
+A node is a candidate only if it is `ONLINE`, has unreserved capacity, and passes **every** hard
+constraint the task declares:
+
+- enough CPU cores
+- enough available memory
+- the required hardware class, if one is named
+- every required capability tag
+- a network latency no higher than the task's maximum
+
+The cost model only ranks eligible nodes. It never makes up for a violated constraint. If no node
+is eligible, the task waits in the FIFO queue (see [Task lifecycle](/concepts/task-lifecycle/)).
+
+## The cost
+
+For task *t* and eligible node *n*:
+
+```text
+C(n, t) = w1·T(n, t) + w2·E(n) + w3·L(n) + w4·R(n)
+```
+
+| Term | Meaning | Computed as |
+| --- | --- | --- |
+| `T` execution time | requested cores ÷ effective free cores | `max(cores_t, 1) / max(0.1, cores_n × f_n)`, where `f_n = max(0.05, 1 − cpu%/100)`, or `1` when CPU usage is unknown |
+| `E` energy | the node's reported energy estimate | a fixed per-agent heuristic for now (4.5 on Linux, 6.0 on Android) |
+| `L` load | queued and running work | `0.5 × active tasks + 0.25 × queue length` |
+| `R` network | the node's latency in milliseconds | the registration round trip |
+
+Default weights are `(w1, w2, w3, w4) = (0.4, 0.2, 0.2, 0.2)`, kept in a separate
+`SchedulingWeights` record so that profiles can be swept in experiments.
+
+Android doesn't expose CPU usage to apps, so its agent reports `-1`. Phoenix treats that as
+**unknown** (free capacity factor 1) rather than inventing a number.
+
+## Choosing
+
+```text
+E ← nodes passing every hard constraint
+if E is empty: the task waits in the queue
+for each n in E: compute C(n, t), log its breakdown {C, T, E, L, R}
+select the n with the lowest C, log SELECTED n
+reserve n's capacity for this attempt, then resolve its adapter
+```
+
+Every decision can be reproduced from the logged terms. There is no opaque learned model in the
+baseline.
+
+## Limits of the current model
+
+- Latency is measured once, at registration, and energy is a fixed heuristic. Until both are
+  measured, comparing placement policies isn't meaningful.
+- Execution time is estimated from core counts, not from calibration runs.
+
+Capability-aware estimates, periodic latency probes, per-class energy models and weight sweeps are
+planned. See the [roadmap](/project/roadmap/). Because the scheduler is bound through
+`TaskScheduler`, alternative policies (round-robin, random, a learned policy) plug in without
+touching the dispatcher.

@@ -1,0 +1,158 @@
+---
+title: Run Phoenix Core
+description: Install, build and launch Phoenix Core, over HTTP alone or with the MQTT/TLS transport.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Phoenix Core is a single Java process with a terminal console. It needs **JDK 21**.
+
+## Get Core
+
+<Tabs syncKey="source">
+<TabItem label="Release">
+Download `phoenix-<version>.zip` from the
+[latest release](https://github.com/Phoenix-Mesh/phoenix/releases/latest) and unpack it. The
+launcher is `phoenix-<version>/bin/phoenix`.
+</TabItem>
+<TabItem label="From source">
+```bash
+git clone https://github.com/Phoenix-Mesh/phoenix.git
+cd phoenix
+./gradlew clean build     # compile (warnings are errors), test, Javadoc
+./gradlew installDist     # creates build/install/phoenix/bin/phoenix
+```
+
+The MQTT integration tests run against a real Mosquitto when `mosquitto`, `mosquitto_passwd` and
+`openssl` are installed, and are skipped otherwise.
+</TabItem>
+</Tabs>
+
+The examples below use `./build/install/phoenix/bin/phoenix` (from source). With a release, use
+`bin/phoenix` inside the unpacked folder.
+
+## Launch
+
+Settings are JVM system properties, passed through `JAVA_OPTS`. The launcher reads it, and the
+`env JAVA_OPTS="…"` form works the same in bash and Fish.
+
+### HTTP only
+
+```bash
+env JAVA_OPTS="-Dphoenix.advertiseAddress=192.168.1.20" ./build/install/phoenix/bin/phoenix
+```
+
+`phoenix.advertiseAddress` is the address the console shows for agents to connect to. Use the
+control node's network address, not `127.0.0.1`, when other devices connect. The HTTP gateway
+listens on port `8080`.
+
+### With MQTT/TLS
+
+With the [broker set up](/guides/broker/), point Core at its loopback listener:
+
+```bash
+env JAVA_OPTS="-Dphoenix.advertiseAddress=192.168.1.20 \
+  -Dphoenix.mqtt.url=tcp://127.0.0.1:1883 \
+  -Dphoenix.mqtt.username=phoenix-core \
+  -Dphoenix.mqtt.passwordFile=$HOME/.phoenix/core-broker-password \
+  -Dphoenix.mqtt.enrollmentTokenFile=$HOME/.phoenix/enrollment-token" \
+  ./build/install/phoenix/bin/phoenix
+```
+
+| Property | Why |
+| --- | --- |
+| `phoenix.advertiseAddress` | The address devices use. Must be in the broker certificate when it is also the broker's address. |
+| `phoenix.mqtt.url` | Turns the MQTT transport on. `tcp://` is allowed only for a broker on this machine. |
+| `phoenix.mqtt.username` | Core's broker account. |
+| `phoenix.mqtt.passwordFile` | Core reads its broker password from this file. |
+| `phoenix.mqtt.enrollmentTokenFile` | Devices must present this token to register. Without it, any device with broker credentials may register, and Core warns about it. |
+
+Core logs `[MQTT] Connected to broker tcp://127.0.0.1:1883 as phoenix-core` and the header shows
+`MQTT ●`. `MQTT ○` means Core is still trying to connect; see
+[Error messages](/troubleshooting/error-messages/#phoenix-core).
+
+:::tip[Secrets go in files]
+Core reads secrets from files or environment variables, never from `-D` properties: every user on
+the machine can see a process's command line. Core reads the enrollment token once at startup, so
+**restart Core after changing it**.
+:::
+
+Every setting, with its default, is listed in [Core configuration](/reference/core-configuration/).
+
+### Save the command
+
+The launch command is long and its address changes with the network. Keep it in a small script,
+for example `~/.phoenix/start-core`, that looks the address up each time:
+
+<Tabs syncKey="shell">
+<TabItem label="bash">
+```bash
+#!/usr/bin/env bash
+# Usage: ~/.phoenix/start-core [interface]    (default: wlan0)
+set -euo pipefail
+iface=${1:-wlan0}
+ip=$(ip -4 -br addr show "$iface" | awk '{print $3}' | cut -d/ -f1)
+[ -n "$ip" ] || { echo "no IPv4 address on $iface" >&2; exit 1; }
+echo "Starting Phoenix Core on $ip"
+cd ~/Projects/phoenix
+exec env JAVA_OPTS="-Dphoenix.advertiseAddress=$ip \
+  -Dphoenix.mqtt.url=tcp://127.0.0.1:1883 \
+  -Dphoenix.mqtt.username=phoenix-core \
+  -Dphoenix.mqtt.passwordFile=$HOME/.phoenix/core-broker-password \
+  -Dphoenix.mqtt.enrollmentTokenFile=$HOME/.phoenix/enrollment-token" \
+  ./build/install/phoenix/bin/phoenix
+```
+</TabItem>
+<TabItem label="Fish">
+```fish
+# ~/.config/fish/functions/start-core.fish    usage: start-core [interface]
+function start-core
+    set -l iface (test (count $argv) -gt 0; and echo $argv[1]; or echo wlan0)
+    set -l ip (ip -4 -br addr show $iface | awk '{print $3}' | cut -d/ -f1)
+    test -n "$ip"; or begin; echo "no IPv4 address on $iface" >&2; return 1; end
+    echo "Starting Phoenix Core on $ip"
+    cd ~/Projects/phoenix
+    env JAVA_OPTS="-Dphoenix.advertiseAddress=$ip \
+      -Dphoenix.mqtt.url=tcp://127.0.0.1:1883 \
+      -Dphoenix.mqtt.username=phoenix-core \
+      -Dphoenix.mqtt.passwordFile=$HOME/.phoenix/core-broker-password \
+      -Dphoenix.mqtt.enrollmentTokenFile=$HOME/.phoenix/enrollment-token" \
+      ./build/install/phoenix/bin/phoenix
+end
+```
+</TabItem>
+</Tabs>
+
+Replace `wlan0` with your interface (`ip -4 -br addr` lists them) and the path with your clone. If
+the address is new, the broker certificate must cover it first:
+[My IP address changed](/guides/ip-change/).
+
+## The operator console
+
+| Key | Action |
+| --- | --- |
+| <kbd>D</kbd> | Submit a Monte-Carlo π task |
+| <kbd>C</kbd> | Clear the event log |
+| <kbd>H</kbd> | Show the key reference |
+| <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>PgUp</kbd> <kbd>PgDn</kbd> | Scroll the event log |
+| <kbd>G</kbd> | Jump back to the latest events |
+| <kbd>Q</kbd> / <kbd>Esc</kbd> | Stop Phoenix Core |
+
+The **NODES** panel shows each node's class, CPU (`N/A` on Android, which doesn't expose it), free
+RAM, round-trip time and a bar for the time since its last heartbeat. **TASKS** shows recent tasks
+and their state, and **EVENTS** the log.
+
+To keep a record of a session, for example as evidence for a validation run, start Core inside
+`script`:
+
+```bash
+script -f core-session.log
+```
+
+## Good to know
+
+- Core keeps its state in memory. After a restart, agents register again and get new node ids, and
+  queued tasks are lost. MQTT agents notice the restart and register again by themselves. HTTP push
+  agents must be restarted.
+- Task ids start again at `task-001` after every restart.
+- `./gradlew run` works in some terminals but often fails without `/dev/tty`. Prefer the launcher.

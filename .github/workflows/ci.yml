@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Daily rebuild, to pick up protocol pages and changelogs synced from the code repositories.
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Syncs the reference pages, builds the site and fails on any broken internal link.
+      - name: Build
+        run: npm run build
+
+      - name: Upload site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  hygiene:
+    name: Repo hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check for tracked build output
+        run: |
+          tracked=$(git ls-files | grep -E '^(dist|node_modules|\.astro|\.sources)/|^src/content/docs/(reference/(mqtt-protocol|http-push-protocol)\.md|project/changelog/)' || true)
+          if [ -n "$tracked" ]; then
+            echo "::error::Build output or synced pages are tracked:"
+            echo "$tracked"
+            exit 1
+          fi
+
+      # Enrollment tokens are 48 hex characters (openssl rand -hex 24).
+      - name: Check pages for secrets
+        run: |
+          found=$(git grep -nIE '\b[0-9a-f]{48}\b' -- src || true)
+          if [ -n "$found" ]; then
+            echo "::error::Something that looks like an enrollment token is committed. Use a placeholder:"
+            echo "$found"
+            exit 1
+          fi
+
+      - name: Check whitespace
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git -c core.whitespace=cr-at-eol diff --check "origin/${BASE_REF}...HEAD"
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [build, hygiene]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

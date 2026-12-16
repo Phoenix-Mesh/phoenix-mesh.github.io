@@ -1,0 +1,92 @@
+---
+title: Task lifecycle
+description: Attempts, delivery and execution timeouts, failure classification, recovery and attempt fencing.
+---
+
+A task may be tried several times, possibly on different nodes. Each try is an **attempt** with
+its own id and number, and every transport reports the same lifecycle for it.
+
+```text
+ACCEPTED ──► DELIVERED ──► STARTED ──► COMPLETED
+    │            │            │
+    └────────────┴────────────┴──► FAILED      (known failure, with a reason)
+    └────────────┴────────────┴──► ABANDONED   (outcome unknown: the node went OFFLINE)
+```
+
+- **ACCEPTED**: placed on a node, with capacity reserved.
+- **DELIVERED**: the node has the task (it polled it, Core pushed it, or the agent acknowledged it
+  on `up/ack`).
+- **STARTED**: the node says it began. Optional on HTTP pull.
+- **COMPLETED** always means the node succeeded.
+
+## Why phases matter
+
+A single end-to-end timer can't tell a busy node from a dead one, so Phoenix uses two:
+
+| Property | Default | Measures |
+| --- | --- | --- |
+| `phoenix.deliveryTimeoutSeconds` | 60 s | how long a task may wait for the node to take it |
+| `phoenix.taskTimeoutSeconds` | 12 s | how long after delivery the result may take |
+| `phoenix.contactLivenessSeconds` | 15 s | how recently a pull node must have polled to count as in contact |
+
+Ordinary queue backlog on a healthy node therefore isn't mistaken for failure.
+
+## How an attempt ends
+
+| What happened | State | Reason | Re-placed? | Node marked `DEGRADED`? |
+| --- | --- | --- | --- | --- |
+| Node reported success | `COMPLETED` | `NONE` | – | No |
+| Node reported a failure | `FAILED` | `EXECUTION_ERROR` | Yes | – |
+| Never delivered, node still in contact (backlog) | `FAILED` | `DELIVERY_TIMEOUT` | Yes | **No** |
+| Never delivered, node silent | `FAILED` | `NODE_UNREACHABLE` | Yes | Yes |
+| Delivered, no result in time | `FAILED` | `EXECUTION_TIMEOUT` | Yes | Yes |
+| Transport broke | `FAILED` | `TRANSPORT_ERROR` | Yes | – |
+| Core's own broker link was down | `FAILED` | `TRANSPORT_UNAVAILABLE` | Yes | Never |
+| Node declared `OFFLINE` | `ABANDONED` | `NODE_OFFLINE` | Yes | (already `OFFLINE`) |
+
+`TRANSPORT_UNAVAILABLE` is never held against the node: the failure was on Core's side.
+
+## Recovery
+
+A failed or abandoned attempt sends the task back to waiting:
+
+- It **keeps its FIFO position**. There's no special scheduler for retries.
+- It gets a **fresh** `phoenix.noNodeWaitSeconds` window (default 60 s), because time spent at a node
+  that then failed isn't time spent without a node. A task that merely finds no node keeps its
+  original window, so tasks that genuinely can't be placed still expire.
+- A retry **starts from the beginning**, with fresh timeouts. There is no checkpoint or resume.
+
+Two budgets stop endless bouncing:
+
+| Property | Default | Limits |
+| --- | --- | --- |
+| `phoenix.maxAttempts` | 3 | nodes one placement cycle may try |
+| `phoenix.maxRecoveryCycles` | 3 | failure-driven returns to waiting before Core gives up |
+
+An expired task is given up only after one fresh placement attempt also found no eligible node.
+
+## Attempt fencing
+
+Task ids restart at `task-001` after every Core restart, and attempt numbers restart at 1 for every
+task, so neither is unique. The **attempt id** is: an opaque, globally unique string that the node
+must echo back unchanged. It lets Core reject a late result from an attempt it already gave up on,
+even after the task moved to another node.
+
+| Transport | Fencing |
+| --- | --- |
+| MQTT/TLS | Always enforced. A report must carry the attempt id, come from the device the attempt was sent to, and carry the current session token. |
+| HTTP, agent announced `attempt-id` | `ENFORCED`: reports without the right id are rejected. |
+| HTTP, legacy agent | `LEGACY`: reports with a wrong id are rejected, but a report with no id can't be told apart. Core warns about every such agent and result. `-Dphoenix.requireAttemptId=true` refuses legacy agents. |
+| HTTP push | The result is the response to Core's own request, which fences it by construction. |
+
+A duplicate delivery of the same attempt is never executed twice: the agent answers it with the
+result it already has. Over MQTT, every message is safe to receive twice.
+
+## Node `OFFLINE` and work in flight
+
+When [node health](/concepts/node-health/) declares a node `OFFLINE`, every unfinished attempt bound
+to it is **abandoned at once** instead of waiting for its timeout. The dispatcher releases the
+reservation and re-places the task through normal admission. Other nodes are untouched. A late
+result from the old node is rejected, and the abandoned task is withdrawn from its queue.
+
+`ABANDONED` means *unknown*: `OFFLINE` doesn't prove the computation stopped.

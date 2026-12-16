@@ -1,0 +1,27 @@
+version: 2
+updates:
+    - package-ecosystem: npm
+      directory: "/"
+      schedule:
+          interval: weekly
+          day: monday
+      open-pull-requests-limit: 5
+      labels: []
+      commit-message:
+          prefix: "chore(deps)"
+      # Astro, Starlight and its plugins move together.
+      groups:
+          astro:
+              patterns:
+                  - "astro"
+                  - "@astrojs/*"
+                  - "starlight-*"
+
+    - package-ecosystem: github-actions
+      directory: "/"
+      schedule:
+          interval: weekly
+          day: monday
+      labels: []
+      commit-message:
+          prefix: "chore(ci)"

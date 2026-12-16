@@ -1,0 +1,96 @@
+---
+title: Architecture
+description: How Phoenix Core is assembled through Inversion of Control, and how it reaches nodes over three transports.
+---
+
+Phoenix separates **what must happen to a task** (admission, placement, dispatch, timeouts,
+recovery) from **how a particular device is reached and made to run it**. The first part lives in
+Phoenix Core and is written only against interfaces. The second is supplied by plug-ins (hardware
+adapters and transports) and by the small agents on the devices. Google Guice wires the two
+together at startup, so the control logic never names a concrete device type.
+
+## Layers
+
+```text
+ Operator console (Lanterna TUI) ─────────────── nodes, tasks, events, manual dispatch
+        │
+ ┌──────▼──────────────────────────── Phoenix Core (Java 21, Guice) ───────────────────────┐
+ │ TaskAdmission ─► PendingTaskQueue ─► GreedyCostScheduler ─► PlacementReservations       │
+ │                                         │ cost model                                    │
+ │ DeviceRegistry, NodeAttachments          ▼                                              │
+ │ NodeHealthMonitor ◄── heartbeats   TaskDispatcher ─► TaskLifecycleService (+ timeouts)  │
+ │ TaskRecoveryManager ◄── failures         │                                              │
+ │                                    AdapterRegistry (Guice MapBinder)                    │
+ │                                    linux │ android │ esp32   (IHardwareAdapter)         │
+ │                                          ▼                                              │
+ │                              NodeTransportRouter (NodeAgentClient)                      │
+ │                         HTTP pull │ HTTP push │ MQTT/TLS                                │
+ └──────────────────────────────────────────┼──────────────────────────────────────────────┘
+                                            ▼
+                     Android agent · Linux agent · Python reference agent · (ESP32, planned)
+```
+
+| Package | Responsibility |
+| --- | --- |
+| `adapter` | `IHardwareAdapter` and the adapter for each hardware class |
+| `core` | Registry, health monitoring, attempt lifecycle, timeouts, reservations, Guice wiring |
+| `dispatch` | Admission, placement cycles and the pending queue |
+| `model` | Immutable domain records and enums |
+| `net` | HTTP gateway, pull and push transports, wire format, transport routing |
+| `net.mqtt` | MQTT/TLS gateway, agent client, broker link (Eclipse Paho), sessions, attempt fencing |
+| `recovery` | Retry policy per placement cycle |
+| `scheduler` | Placement policy and cost model |
+| `tui` | Operator console |
+
+## Inversion of Control
+
+Every service is bound to an interface in one Guice module, `PhoenixModule`, and stateful services
+are singletons. That way the transports, the dispatcher and the health monitor all see the same
+registry, lifecycle ledger and reservations.
+
+```text
+ TaskDispatcher
+    ├─► TaskScheduler        = GreedyCostScheduler              (Strategy)
+    │      └─► PlacementCostModel = WeightedPlacementCostModel  (Strategy)
+    ├─► IHardwareAdapter     = Linux | Android | ESP32 adapter  (Adapter)
+    │      └─► NodeAgentClient = NodeTransportRouter            (Bridge to the wire protocol)
+    │             └─► HTTP push | HTTP pull | MQTT
+ NodeHealthMonitor
+    └─► NodeOfflineListener  = InFlightAttemptReconciler, MQTT gateway   (Observer)
+```
+
+What that buys:
+
+- **Replace the placement policy:** change one binding in `PhoenixModule`.
+- **Add a hardware class:** write one adapter class and add one `addBinding` line.
+- **Add a transport:** implement `NodeAgentClient` and register it with the router.
+
+None of these touches `TaskDispatcher`. MQTT/TLS, the largest change so far, went in this way
+without modifying the scheduler or the dispatcher. The same seams are the design patterns the
+project plans to detect from Core's own execution traces.
+
+## The adapter contract
+
+`IHardwareAdapter` has two methods, `executeTask` and `reportResult`. Registration and telemetry
+aren't part of it: devices push them to the gateways, rather than adapters pulling them.
+
+## Transports
+
+A node is reached through the transport it registered with. A transport-neutral table,
+`NodeAttachments`, records which device is which node and over which transport. A device therefore
+keeps its node identity when it moves from HTTP to MQTT.
+
+| Transport | Direction | Default for | Notes |
+| --- | --- | --- | --- |
+| HTTP pull | device polls Core | Android (v0.2) | works behind NAT; [reference](/reference/http-pull-protocol/) |
+| HTTP push | Core calls the device | Linux (v0.2) | device must be reachable; [reference](/reference/http-push-protocol/) |
+| MQTT/TLS | device holds one outbound TLS connection to the broker; Core pushes through it | any class | authenticated, fenced; [reference](/reference/mqtt-protocol/) |
+
+HTTP pull came first because a phone can always open an outbound connection, while the laptop often
+can't reach the phone across hotspots, NAT and firewalls. MQTT keeps that outbound-only connection
+and adds push delivery, per-device authentication and access control.
+
+## Read next
+
+- [Placement](/concepts/placement/): how a node is chosen.
+- [Task lifecycle](/concepts/task-lifecycle/): what happens to a task after that.

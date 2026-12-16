@@ -1,0 +1,56 @@
+---
+title: Security model
+description: The layers that protect the MQTT/TLS transport, and what each one stops.
+---
+
+Each security layer of the MQTT/TLS transport closes one specific attack:
+
+| Layer | Stops | Configured in |
+| --- | --- | --- |
+| TLS 1.2+ with host-name verification | eavesdropping; a fake broker | broker listener; the device's `ca.pem` |
+| A broker account per device | unknown clients | `add-device.sh` |
+| Broker ACL (`%u` patterns) | a device acting as another device | `deploy/mosquitto/acl` |
+| Device id taken from the topic | identity claims inside a message body | Core |
+| Enrollment token | a client with broker credentials registering without Core's consent | `phoenix.mqtt.enrollmentTokenFile` |
+| Session token per registration | stale agent copies; reports from an old registration | Core (automatic) |
+| Attempt fencing | late or misdirected results completing a retry | Core (automatic) |
+| Plain TCP refused to non-local brokers | an accidental unencrypted deployment | Core and agents |
+
+## Why the device id is trustworthy
+
+The ACL lets broker user *X* publish only under `phoenix/v1/nodes/X/up/…` and read only
+`phoenix/v1/nodes/X/down/…`. Core takes the device id from the **topic**, never from a message
+body. A device can therefore only ever speak as itself, and that only works if its broker user name
+is exactly its device id.
+
+```text
+user phoenix-core
+topic readwrite phoenix/v1/#
+
+pattern write phoenix/v1/nodes/%u/up/#
+pattern read  phoenix/v1/nodes/%u/down/#
+pattern read  phoenix/v1/core/status
+```
+
+## Secrets and where they go
+
+| Secret | Kept by | Never |
+| --- | --- | --- |
+| `ca.key` | the broker host, ideally moved offline | copied to a device |
+| `server.key`, `core.key` | the broker host | copied to a device |
+| `ca.pem` | every device | — (not a secret) |
+| device broker password | that device's app storage, or a `0600` file | reused across devices |
+| Core broker password | `~/.phoenix/core-broker-password` (`0600`) | passed as a `-D` property |
+| enrollment token | Core's file and each device | pasted in chats, issues or screenshots |
+
+Core and the agents read secrets from files or environment variables, never from command-line
+properties, which every local user can see. Agents never print them. A secret that was shown in a
+transcript or screenshot is exposed: [rotate it](/guides/credentials/).
+
+## Limits
+
+- This is a local deployment, not a hardened production setup. Review the host firewall before
+  using it on an untrusted network.
+- The HTTP transports have no TLS, authentication or enrollment. Use them on trusted networks only.
+- On Android, secrets are protected by the app sandbox and excluded from backups, but not
+  encrypted beyond that.

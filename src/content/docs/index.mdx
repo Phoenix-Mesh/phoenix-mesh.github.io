@@ -1,0 +1,48 @@
+---
+title: Phoenix
+description: A lightweight, IoC-based orchestrator that turns old phones, laptops and other unlike devices into one edge cluster.
+template: splash
+hero:
+  tagline: Turn the phones, tablets and laptops you already own into one edge cluster. No containers needed on the devices.
+  image:
+    light: ../../assets/phoenix-mark.svg
+    dark: ../../assets/phoenix-mark-dark.svg
+    alt: ''
+  actions:
+    - text: Try it on one machine
+      link: /start/quickstart/
+      icon: right-arrow
+    - text: What is Phoenix?
+      link: /start/overview/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<CardGrid stagger>
+	<Card title="Heterogeneous by design" icon="puzzle">
+		Each device class plugs in through a small adapter contract. Core never names a concrete device
+		type, so a new hardware class is one adapter and one binding.
+	</Card>
+	<Card title="Legacy devices welcome" icon="phone">
+		The Android agent runs on Android 5.0 and later, and has been validated on an Android 5.1
+		tablet next to a current phone. The Linux agent runs on Java 11.
+	</Card>
+	<Card title="Secure transport" icon="padlock">
+		MQTT over TLS with a broker account and ACL per device, an enrollment token, session tokens
+		and fenced results.
+	</Card>
+	<Card title="Failure-aware" icon="random">
+		Heartbeat-based health, separate delivery and execution timeouts, and bounded re-placement of
+		work when a node disappears.
+	</Card>
+</CardGrid>
+
+## Find what you need
+
+<CardGrid>
+	<LinkCard title="My IP address changed" description="Agents can't connect after you joined another network. One command fixes it." href="/guides/ip-change/" />
+	<LinkCard title="Daily start-up checklist" description="Bring the broker, Core and the agents up in order." href="/guides/daily-checklist/" />
+	<LinkCard title="Error messages" description="Look up the exact message an agent, Core or Mosquitto printed." href="/troubleshooting/error-messages/" />
+	<LinkCard title="Core configuration" description="Every -Dphoenix.* setting, with defaults." href="/reference/core-configuration/" />
+</CardGrid>

@@ -1,0 +1,117 @@
+---
+title: Connect an Android device
+description: Install the Phoenix Android agent, give the device a broker account and connect it over MQTT/TLS.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+The Android agent runs on **Android 5.0 (API 21) and later**. It has been validated on an
+Android 5.1 tablet and an Android 16 phone. It speaks MQTT/TLS (recommended) and the original
+HTTP pull transport.
+
+**You need:** a [broker that is set up](/guides/broker/), [Core running with MQTT](/guides/run-core/#with-mqtttls),
+and the device on a network where it can reach the control node.
+
+<Steps>
+
+1. **Build and install the app.** Clone
+   [`phoenix-android-agent`](https://github.com/Phoenix-Mesh/phoenix-android-agent) and either open it
+   in Android Studio and press **Run**, or use the command line with the device connected over USB
+   and USB debugging on:
+
+    ```bash
+    git clone https://github.com/Phoenix-Mesh/phoenix-android-agent.git
+    cd phoenix-android-agent
+    adb devices                 # the device must be listed as "device", not "unauthorized"
+    ./gradlew installDebug
+    ```
+
+    The command line build needs the Android SDK (`ANDROID_HOME`, or `sdk.dir` in
+    `local.properties`). Gradle downloads the JDK 25 it runs on by itself. With several devices
+    attached, install to one with
+    `adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`.
+
+2. **Read the device id.** Open **Phoenix Agent** and select **MQTT/TLS**. The device id is shown
+   under **Node identity** and as **Broker user name**, for example
+   `android-ad81eef1-d720-468c-8bbd-8bd3afcbd9b8`. The text can be selected and copied.
+
+    The id is generated once and kept in the app's storage. It survives app updates and a change
+    of transport. Uninstalling the app or clearing its data creates a new id, which then needs
+    its own broker account.
+
+    :::caution
+    The broker user name **must be exactly this id**: the broker ACL confines each account to the
+    topics of the device with that name. Don't derive it from the model name or the ADB serial.
+    :::
+
+3. **Create the device's broker account** on the control node, from `deploy/mosquitto`. First check
+   that it doesn't exist yet, so you don't replace a working password:
+
+    ```bash
+    sudo cut -d: -f1 /etc/mosquitto/phoenix/passwd      # lists user names only
+    sudo ./add-device.sh /etc/mosquitto/phoenix/passwd android-ad81eef1-d720-468c-8bbd-8bd3afcbd9b8
+    sudo systemctl reload mosquitto
+    ```
+
+    `add-device.sh` prints `<id> <password>` once. You'll type the password into the app in step 5.
+    Don't paste it into chats or screenshots.
+
+4. **Copy the CA certificate to the device.** Only `ca.pem`, never a `.key` file:
+
+    ```bash
+    sudo cp /etc/mosquitto/phoenix/certs/ca.pem ~/.phoenix/ca.pem
+    sudo chown "$USER" ~/.phoenix/ca.pem
+    adb push ~/.phoenix/ca.pem /sdcard/Download/ca.pem
+    ```
+
+    Or send it any other way: a cable, a cloud drive. It isn't secret.
+
+5. **Fill in the app.**
+
+    | Field | Value |
+    | --- | --- |
+    | Transport | **MQTT/TLS** |
+    | Broker | `ssl://<control node address>:8883`, for example `ssl://192.168.1.20:8883` |
+    | Broker password | the password `add-device.sh` printed |
+    | Enrollment token | the content of `~/.phoenix/enrollment-token` on the control node |
+    | Broker CA | tap **Choose broker CA certificate (ca.pem)** and pick the file from *Downloads* |
+    | Validation hold | `0` |
+
+    The app then says which CA subject it trusts (`CN=Phoenix MQTT CA`). Long-press the button to
+    forget the CA again.
+
+6. **Connect.** Tap **Connect to Phoenix**. The events list shows *Connected to the broker.*, then
+   *Registered with Phoenix.* with the node id, then a heartbeat every 5 seconds. The app says
+   **READY FOR TASKS**.
+
+7. **Check from Core.** The device appears in **NODES** under its model name, for example
+   `samsung-SM-T285M`, and the event log shows `[MQTT] Device registered`. Press <kbd>D</kbd> to
+   send it a task.
+
+</Steps>
+
+## Keeping it running
+
+While connected, the app keeps the screen on so that Android doesn't suspend it. The badge in the
+app shows **this device's connection**. Whether the node is `ONLINE`, `DEGRADED` or `OFFLINE` is
+decided by Core from heartbeats, and shown there.
+
+The broker password and enrollment token are stored in the app's private storage, and excluded
+from backups and device transfers.
+
+## When the control node's address changes
+
+Only the **Broker** field changes. The CA, password and token stay the same. Make sure the broker
+certificate covers the new address first: [My IP address changed](/guides/ip-change/).
+
+## HTTP (v0.2)
+
+Select **HTTP (v0.2)** and enter Core's URL, for example `http://192.168.1.20:8080`. The app then
+registers over HTTP and polls Core for work. There's no TLS or enrollment on this transport. Use it
+on trusted networks only.
+
+## Something's wrong?
+
+The app's events list names the failing layer. Look the message up in
+[Error messages](/troubleshooting/error-messages/#android-and-linux-agents). All app fields are
+described in the [Android app reference](/reference/android-app/).

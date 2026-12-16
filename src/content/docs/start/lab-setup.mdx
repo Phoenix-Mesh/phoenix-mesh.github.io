@@ -1,0 +1,78 @@
+---
+title: Full MQTT/TLS lab
+description: The order in which to set up the broker, Core and real devices over MQTT/TLS.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+This is the setup used to validate Phoenix: one **control node** (a laptop) runs Phoenix Core and
+the Mosquitto broker, and phones, tablets and other Linux machines on the same network connect to
+the broker over TLS.
+
+```text
+  Android agent ──┐
+                  │ TLS, device user name + password, port 8883
+  Linux agent ────┤
+                  ▼
+           Mosquitto on the control node (e.g. 192.168.1.20:8883)
+                  ▲
+                  │ local TCP, Core user name + password, 127.0.0.1:1883
+           Phoenix Core (same control node)
+```
+
+Port 8883 faces the network. Port 1883 is bound to `127.0.0.1`, so only Core, on the same machine,
+can use it.
+
+:::caution[Never give a device `127.0.0.1`]
+On the phone, `127.0.0.1` means the phone itself. Devices always use the control node's network
+address, such as `ssl://192.168.1.20:8883`.
+:::
+
+## Before you start
+
+- The control node and every device must be on a network where they can reach each other. Many
+  campus and guest Wi-Fi networks isolate clients from each other. A phone hotspot or your own router
+  avoids that.
+- Find the control node's address with `ip -4 -br addr`. Use the address of your Wi-Fi or Ethernet
+  interface (`wlan0`, `wlp…`, `enp…`), not `lo`, `docker0`, `br-…` or a VPN overlay such as
+  `tailscale0` or `zt…`.
+
+## The order
+
+<Steps>
+
+1. **[Set up the broker](/guides/broker/)** on the control node: install Mosquitto, generate the CA
+   and broker certificate for your address, and create Core's broker account and the enrollment
+   token.
+
+2. **[Run Phoenix Core](/guides/run-core/#with-mqtttls)** against the broker. The console header
+   shows `MQTT ●` once Core is connected.
+
+3. **Connect devices**, one at a time:
+    - [Android phone or tablet](/guides/android-agent/)
+    - [Linux machine](/guides/linux-agent/)
+
+4. **Dispatch** with <kbd>D</kbd> in the console and check that the task completes on a device.
+
+</Steps>
+
+Bookmark these two pages for later:
+
+- [Daily start-up checklist](/guides/daily-checklist/): bring everything up again the next day.
+- [My IP address changed](/guides/ip-change/): fix things after you join another network.
+
+## Keep the layers separate
+
+When something fails, it fails in exactly one layer. Each layer has its own secret, and the
+secrets are **not interchangeable**:
+
+| Layer | What it checks | Secret involved |
+| --- | --- | --- |
+| Network | Can the device reach `control-node:8883`? | none |
+| TLS | Is this really our broker, at an address in its certificate? | `ca.pem` on the device |
+| Broker login | Is this a known device? | the device's broker password |
+| Broker ACL | Does it only use its own topics? | its user name, which equals its device id |
+| Phoenix enrollment | Does Core accept this device? | the enrollment token |
+| Task | Is work delivered, executed and returned? | session token, attempt id (automatic) |
+
+[Debug in layers](/troubleshooting/layers/) shows how to test each one.
