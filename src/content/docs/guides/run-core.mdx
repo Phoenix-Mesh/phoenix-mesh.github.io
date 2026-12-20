@@ -5,7 +5,8 @@ description: Install, build and launch Phoenix Core, over HTTP alone or with the
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-Phoenix Core is a single Java process with a terminal console. It needs **JDK 21**.
+Phoenix Core is a single Java process with a terminal console, which it can also run without. It
+needs **JDK 21**.
 
 ## Get Core
 
@@ -132,27 +133,99 @@ the address is new, the broker certificate must cover it first:
 | Key | Action |
 | --- | --- |
 | <kbd>D</kbd> | Submit a Monte-Carlo π task |
-| <kbd>C</kbd> | Clear the event log |
+| <kbd>C</kbd> | Clear the **EVENTS** panel |
 | <kbd>H</kbd> | Show the key reference |
-| <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>PgUp</kbd> <kbd>PgDn</kbd> | Scroll the event log |
+| <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>PgUp</kbd> <kbd>PgDn</kbd> | Scroll the **EVENTS** panel |
 | <kbd>G</kbd> | Jump back to the latest events |
 | <kbd>Q</kbd> / <kbd>Esc</kbd> | Stop Phoenix Core |
 
 The **NODES** panel shows each node's class, CPU (`N/A` on Android, which doesn't expose it), free
 RAM, round-trip time and a bar for the time since its last heartbeat. **TASKS** shows recent tasks
-and their state, and **EVENTS** the log.
+and their state, and **EVENTS** Core's log lines.
 
 To keep a record of a session, for example as evidence for a validation run, start Core inside
-`script`:
+`script`, and turn on the [event log](#record-an-event-log):
 
 ```bash
 script -f core-session.log
 ```
+
+## Record an event log
+
+For experiments and validation runs, Core can write a machine-readable record of what it does: node
+registrations and state changes, task submissions, every placement decision with each candidate's
+cost terms, and the phases of every attempt, each with a wall-clock and a monotonic timestamp. Add
+`phoenix.eventLog` to the launch command:
+
+```bash
+env JAVA_OPTS="… -Dphoenix.eventLog=$HOME/phoenix-runs/$(date +%F)/events.jsonl" \
+  ./build/install/phoenix/bin/phoenix
+```
+
+Core prints `[EventLog] Writing events to … (core <id>)` at startup. The file is appended to, so
+several runs can share it; each run has its own `core` id. Stop Core with <kbd>Q</kbd> (or
+`SIGTERM` when headless) so the last line is `log.closed`: a log without it did not stop cleanly.
+
+A quick look while Core runs:
+
+```bash
+tail -f events.jsonl | jq -c '{type, task, node, outcome, reason}'
+```
+
+To also sample heartbeats, for example for overhead measurements, add
+`-Dphoenix.eventLog.heartbeatEvery=12` (every 12th heartbeat of each node, once a minute at the
+default 5 s interval). Every event and field, and how to compute phase timings from them:
+[Event log format](/reference/event-log/).
+
+## Without the console (headless)
+
+For a service, a benchmark script or a tracer, run Core without its console:
+
+```bash
+env JAVA_OPTS="-Dphoenix.console=false \
+  -Dphoenix.mqtt.url=tcp://127.0.0.1:1883 \
+  -Dphoenix.mqtt.username=phoenix-core \
+  -Dphoenix.mqtt.passwordFile=$HOME/.phoenix/core-broker-password \
+  -Dphoenix.mqtt.enrollmentTokenFile=$HOME/.phoenix/enrollment-token \
+  -Dphoenix.eventLog=$HOME/phoenix-runs/events.jsonl" \
+  ./build/install/phoenix/bin/phoenix
+```
+
+Log lines go to standard output, each with a UTC timestamp:
+
+```text
+2027-01-15T10:00:00.123Z [MQTT] Connected to broker tcp://127.0.0.1:1883 as phoenix-core
+2027-01-15T10:00:00.131Z Phoenix Core initialized.
+2027-01-15T10:00:00.131Z [Core] Running without the console; stop with SIGTERM or Ctrl-C.
+```
+
+Core accepts agents and runs their tasks as usual, until <kbd>Ctrl</kbd>+<kbd>C</kbd> or
+`kill <pid>`. It then stops task admission, health monitoring, the MQTT gateway and the HTTP server,
+in that order, and closes the event log:
+
+```text
+2027-01-15T11:00:00.004Z [Core] Shutting down (JVM shutdown)...
+2027-01-15T11:00:00.090Z [Core] Stopped.
+```
+
+The JVM exits with code 143 after `SIGTERM`. Headless Core can't submit tasks yet: there is no
+client API until milestone M2.
+
+To run it as a systemd service, Core's repository has an example unit,
+`deploy/systemd/phoenix-core.service`, for the `installDist` build next to a local Mosquitto, with
+its logs in the journal (`journalctl -u phoenix-core -f`) and the event log in
+`/var/lib/phoenix-core/events.jsonl`.
+
+:::caution[Use the launcher]
+Stop headless Core through the launcher's process, as above. Under `./gradlew run`, Gradle may end
+the JVM without running the shutdown, and the event log then has no `log.closed`.
+:::
 
 ## Good to know
 
 - Core keeps its state in memory. After a restart, agents register again and get new node ids, and
   queued tasks are lost. MQTT agents notice the restart and register again by themselves. HTTP push
   agents must be restarted.
-- Task ids start again at `task-001` after every restart.
+- Task ids start again at `task-001` after every restart. In the event log, tell runs apart by the
+  `core` field.
 - `./gradlew run` works in some terminals but often fails without `/dev/tty`. Prefer the launcher.

@@ -8,6 +8,7 @@ node_modules/
 src/content/docs/reference/mqtt-protocol.md
 src/content/docs/reference/http-pull-protocol.md
 src/content/docs/reference/http-push-protocol.md
+src/content/docs/reference/event-log.md
 src/content/docs/project/changelog/
 
 # Editors and OS
