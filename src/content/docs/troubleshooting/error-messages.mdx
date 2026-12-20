@@ -50,6 +50,9 @@ them. The systemd unit tries again every 30 s.
 | `TLS for the MQTT broker could not be set up: …` | A `phoenix.mqtt.tls.*` file is missing or unreadable. |
 | `WARNING … LEGACY agent` / `accepted UNFENCED result` | An old HTTP agent without attempt ids. Update the agent. See [fencing](/concepts/task-lifecycle/#attempt-fencing). |
 | Invalid value for a `phoenix.*` property | Core stops at startup and names the property. Fix it and start again. |
+| `phoenix.eventLog: cannot open …` | Core can't create or append to the event log file. Check the path and that the directory is writable. |
+| `[EventLog] writing failed, no further events are written: …` | The disk filled up or the file became unwritable while Core ran. Core keeps running without the log; that run's log is incomplete. |
+| `[EventLog] writer did not finish within 10s; the log may be incomplete` | Core stopped while the disk was very slow. Check the last line: without `log.closed`, events may be missing. |
 
 ## Mosquitto
 

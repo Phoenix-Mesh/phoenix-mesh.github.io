@@ -76,6 +76,7 @@ export default defineConfig({
 						{ label: 'HTTP pull protocol', slug: 'reference/http-pull-protocol' },
 						{ label: 'HTTP push protocol', slug: 'reference/http-push-protocol' },
 						{ label: 'MQTT/TLS protocol', slug: 'reference/mqtt-protocol' },
+						{ label: 'Event log format', slug: 'reference/event-log' },
 					],
 				},
 				{

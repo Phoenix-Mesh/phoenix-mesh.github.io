@@ -31,12 +31,24 @@ description: Where Phoenix, the broker and the agents keep their configuration, 
 | `~/.phoenix/ca.pem` | A copy of the CA certificate to hand to devices |
 | `build/install/phoenix/bin/phoenix` | Launcher after `./gradlew installDist` |
 | `phoenix-<version>/bin/phoenix` | Launcher in the release zip |
+| wherever `phoenix.eventLog` points | The [event log](/reference/event-log/), JSON Lines, appended to |
+
+As a systemd service (`deploy/systemd/phoenix-core.service`):
+
+| Path | What |
+| --- | --- |
+| `/opt/phoenix-core/` | The `installDist` build (`bin/phoenix`, `lib/`) |
+| `/etc/phoenix-core/` | `broker-password`, `enrollment-token` (group `phoenix`, `0640`) |
+| `/var/lib/phoenix-core/events.jsonl` | The service's event log |
+| `/etc/systemd/system/phoenix-core.service` | The unit |
 
 ### Core repository
 
 | Path | What |
 | --- | --- |
 | `deploy/mosquitto/` | Broker configuration, ACL and the `gen-certs.sh`, `renew-server-cert.sh` and `add-device.sh` scripts |
+| `deploy/systemd/phoenix-core.service` | Example unit for headless Core |
+| `docs/event-log.md` | The event log format ([on this site](/reference/event-log/)) |
 | `docs/mqtt-agent-protocol.md` | The MQTT/TLS protocol ([on this site](/reference/mqtt-protocol/)) |
 | `docs/linux-agent-protocol.md` | The HTTP push protocol ([on this site](/reference/http-push-protocol/)) |
 | `agents/python/` | Python reference agent |

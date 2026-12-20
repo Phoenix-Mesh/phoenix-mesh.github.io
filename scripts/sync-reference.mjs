@@ -46,6 +46,13 @@ const pages = [
 	},
 	{
 		repo: 'phoenix',
+		path: 'docs/event-log.md',
+		slug: 'reference/event-log',
+		title: 'Event log format',
+		description: 'Version 1 of the JSON Lines event log Phoenix Core writes for experiments and analysis.',
+	},
+	{
+		repo: 'phoenix',
 		path: 'CHANGELOG.md',
 		slug: 'project/changelog/core',
 		title: 'Core changelog',

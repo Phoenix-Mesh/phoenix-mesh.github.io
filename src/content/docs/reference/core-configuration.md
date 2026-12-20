@@ -28,6 +28,18 @@ Invalid values stop Core at startup with a message naming the property.
 
 What the timeouts and budgets do: [Task lifecycle](/concepts/task-lifecycle/).
 
+## Console and event log
+
+| Property | Default | Meaning |
+| --- | --- | --- |
+| `phoenix.console` | `true` | `false` runs Core [without its console](/guides/run-core/#without-the-console-headless): log lines go to standard output with a UTC timestamp, and Core runs until `SIGTERM` or `SIGINT`. Anything other than `true` or `false` is rejected. |
+| `phoenix.eventLog` | (off) | File to append the [event log](/reference/event-log/) to, as JSON Lines. Its directory is created if needed. |
+| `phoenix.eventLog.heartbeatEvery` | `0` | Record every n-th heartbeat of each node as a `node.heartbeat` event; `0` records none |
+| `phoenix.eventLog.queueCapacity` | `8192` | Events that may wait to be written; beyond that, new events are dropped and counted in `log.dropped` |
+
+The event log is independent of the console's **EVENTS** panel, which shows Core's log lines and is
+unchanged.
+
 ## MQTT/TLS transport
 
 Off unless `phoenix.mqtt.url` is set.
